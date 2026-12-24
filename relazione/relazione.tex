@@ -494,8 +494,8 @@ grandi.}\label{tab:pendenzecosto}
 \paragraph{Flop e velocità effettiva.} Sul training completo di M2 (tabella~\ref{tab:velocita}) Cholesky esegue
 la metà dei flop di QR, ma è oltre cento volte più veloce. Quasi tutto il suo lavoro è il prodotto $A^\top A$,
 un'operazione tra matrici che riusa i dati in cache e sfrutta al meglio il processore. La nostra QR applica invece
-una riflessione alla volta con un ciclo Python; la QR a blocchi di LAPACK, con gli stessi flop, è circa 8 volte più
-veloce. La differenza residua rispetto a Cholesky dipende quindi dal tipo di operazioni, non
+una riflessione alla volta con un ciclo Python; la QR a blocchi di LAPACK, con gli stessi flop, è da 5 a 8 volte più
+veloce a seconda dell'esecuzione. La differenza residua rispetto a Cholesky dipende quindi dal tipo di operazioni, non
 dall'implementazione in Python.
 
 \begin{table}[ht]
@@ -617,11 +617,12 @@ iterazioni: rapporto con l'ottimo su 30 prove.}\label{tab:cicligc}
 Dalla cartella principale, dopo aver installato le dipendenze di \texttt{requirements.txt}:
 \begin{verbatim}
 pytest tests/                               # verifica dei metodi
+python run_all.py                           # tutti gli esperimenti e le tabelle
 python -m experiments.e1_condizionamento    # accuratezza e condizionamento
 python -m experiments.e2_convergenza        # convergenza degli iterativi
 python -m experiments.e3_costo              # tempi di esecuzione
 python -m experiments.e4_autotuning         # applicazione all'auto-tuning
 python -m relazione.tabelle                 # tabelle di questa relazione
 \end{verbatim}
-Gli esperimenti salvano le tabelle in \texttt{results/} e i grafici in \texttt{figures/}.
+I singoli esperimenti si eseguono anche separatamente con gli ultimi comandi. Gli esperimenti salvano le tabelle in \texttt{results/} e i grafici in \texttt{figures/}.
 \end{document}

@@ -39,12 +39,18 @@ costo computazionale e qualità del tuning ottenuto.
 ```
 data/          dataset SGEMM GPU kernel performance (UCI)
 src/           implementazione dei metodi
+  data.py        dataset, matrice dei dati, standardizzazione
+  direct.py      Cholesky, QR di Householder, SVD
+  eigen.py       metodo delle potenze, potenze inverse, Gershgorin
+  iterative.py   Richardson, steepest descent, gradiente coniugato, BFGS, ADAM
+  tuning.py      auto-tuning guidato dal modello
+  utils.py       ordine di convergenza, soluzione di riferimento
 experiments/   esperimenti E1–E4
+run_all.py     esegue tutti gli esperimenti
 tests/         test automatici (pytest)
 figures/       grafici generati
 results/       tabelle (CSV) generate
 relazione/     relazione tecnica (LaTeX + PDF)
-presentazione/ slide (LaTeX Beamer + PDF)
 ```
 
 ## Installazione
@@ -59,8 +65,26 @@ pip install -r requirements.txt
 
 ```bash
 pytest tests/          # verifica dei metodi
-python run_all.py      # esegue tutti gli esperimenti, salva figure/ e results/
+python run_all.py      # tutti gli esperimenti (due-tre minuti): figures/, results/ e tabelle
+python run_all.py e4   # un solo esperimento
 ```
+
+I risultati di E1, E2 ed E4 sono riproducibili (semi fissati); i tempi di E3 dipendono dal computer.
+
+## Risultati principali
+
+- **E1, condizionamento.** L'errore delle equazioni normali cresce come κ(A)², quello di QR e SVD come
+  κ(A) se il residuo è nullo e come κ(A)² con il residuo del modello. Con rango deficiente solo la SVD
+  troncata dà una soluzione utile.
+- **E2, convergenza.** Sui dati standardizzati il gradiente coniugato converge in 117 iterazioni, la
+  steepest descent in 9.752; sui dati grezzi i metodi del gradiente sono praticamente fermi.
+- **E3, costo.** Su questo problema (matrice densa, 114 colonne) le equazioni normali con Cholesky sono
+  il metodo più veloce.
+- **E4, auto-tuning.** Riaddestrando il modello a cicli, con 1.000 benchmark su 241.600 si trova la
+  configurazione ottima in più della metà delle prove; la ricerca casuale, a parità di benchmark, si
+  ferma in mediana a 1,26 volte l'ottimo.
+
+![Auto-tuning guidato dal modello](figures/e4_autotuning.png)
 
 ## Dataset
 
