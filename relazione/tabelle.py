@@ -68,6 +68,11 @@ def e1():
            [[r.modello, r.dati, str(r.n), kappa(r.kappa), kappa(r.kappa_col), sci(r.err_Cholesky),
              sci(r.err_QR), sci(r.err_SVD), dec(r.R2_SVD, 3)] for r in d.itertuples()])
 
+    d = pd.read_csv(ROOT / "results/e1_origine_errore.csv")
+    scrivi("e1_origine", "llc", ["$H$", "$c$", r"$\|\hat x-x^*\|/\|x^*\|$"],
+           [[("esatta" if r.H == "esatta" else "doppia precisione"),
+             ("esatto" if r.c == "esatto" else "doppia precisione"), sci(r.err_x)] for r in d.itertuples()])
+
     d = pd.read_csv(ROOT / "results/e1_pendenze.csv").pivot(
         index="metodo", columns="scenario", values="pendenza")
     teoria = {"Cholesky": ("2", "2"), "QR": ("1", "2"), "SVD": ("1", "2")}
