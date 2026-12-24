@@ -1,0 +1,5 @@
+H0,passo,converge,iterazioni,err_rel,err_rel_max
+I,esatto,True,62,3.65984e-07,1
+I,unitario,False,93,inf,2.02192e+151
+lambda_max I,esatto,True,71,3.58386e-07,1
+lambda_max I,unitario,True,339,3.7965e-07,1

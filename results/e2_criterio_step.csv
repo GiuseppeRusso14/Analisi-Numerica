@@ -1,0 +1,16 @@
+dati,metodo,toll,iterazione,err_rel
+grezzi,"Richardson, passo ottimo",1e-06,,
+grezzi,"Richardson, Gershgorin",1e-06,597,1
+grezzi,Steepest descent,1e-06,,
+grezzi,CG,1e-06,55,0.999834
+grezzi,BFGS,1e-06,,
+colonne a norma 1,"Richardson, passo ottimo",1e-06,,
+colonne a norma 1,"Richardson, Gershgorin",1e-06,,
+colonne a norma 1,Steepest descent,1e-06,,
+colonne a norma 1,CG,1e-06,,
+colonne a norma 1,BFGS,1e-06,,
+standardizzati,"Richardson, passo ottimo",1e-06,11980,3.4112e-07
+standardizzati,"Richardson, Gershgorin",1e-06,7910,0.000270657
+standardizzati,Steepest descent,1e-06,5426,0.000142486
+standardizzati,CG,1e-06,102,2.2779e-06
+standardizzati,BFGS,1e-06,62,3.65984e-07

@@ -134,14 +134,16 @@ def conjugate_gradient(A, b, x0=None, tol=1e-8, maxit=10_000, x_star=None):
     return x, history
 
 
-def bfgs(A, b, x0=None, tol=1e-8, maxit=10_000, x_star=None):
+def bfgs(A, b, x0=None, tol=1e-8, maxit=10_000, x_star=None, h0=1.0, passo_esatto=True):
     """Quasi-Newton BFGS nella forma delle slide (aggiornamento dell'Hessiana approssimata).
 
     H_k p^(k) = -grad f(x^(k)) = r^(k)                   (risolto con Cholesky di H_k)
     alpha_k = p^T r / (p^T H p)                          (passo esatto, H = A^T A vera)
     x^(k+1) = x^(k) + alpha_k p^(k)
     s^(k) = x^(k+1) - x^(k),   y^(k) = grad f(x^(k+1)) - grad f(x^(k))
-    H_{k+1} = H_k + y y^T / (y^T s) - H_k s s^T H_k / (s^T H_k s),   H_0 = I.
+    H_{k+1} = H_k + y y^T / (y^T s) - H_k s s^T H_k / (s^T H_k s),   H_0 = h0 I.
+    Con H_k al posto di H nel denominatore si avrebbe alpha_k = 1, perché H_k p = r: e' il
+    passo di quasi-Newton pieno, che si ottiene con passo_esatto=False.
     Su una quadratica y^T s = s^T H s > 0, quindi H_k resta definita positiva.
     Con H_0 = I e passo esatto genera le stesse iterate del gradiente coniugato.
     Costo per iterazione: due prodotti con A + Cholesky di H_k (n^3/3) + aggiornamento (n^2).
@@ -154,14 +156,14 @@ def bfgs(A, b, x0=None, tol=1e-8, maxit=10_000, x_star=None):
     r = A.T @ s_dati
     _record(history, x, s_dati, r, 0.0, t0, x_star)
     g0 = history["grad_norm"][0]
-    Hk = np.eye(n)
+    Hk = h0 * np.eye(n)
     for _ in range(maxit):
         if history["grad_norm"][-1] <= tol * g0:
             break
         L = cholesky(Hk)
         p = back_sub(L.T, forward_sub(L, r))
         Ap = A @ p
-        alpha = (p @ r) / (Ap @ Ap)
+        alpha = (p @ r) / (Ap @ Ap) if passo_esatto else 1.0
         sk = alpha * p
         x = x + sk
         s_dati = s_dati - alpha * Ap
@@ -171,6 +173,8 @@ def bfgs(A, b, x0=None, tol=1e-8, maxit=10_000, x_star=None):
         Hk = Hk + np.outer(yk, yk) / (yk @ sk) - np.outer(Hs, Hs) / (sk @ Hs)
         r = r_new
         _record(history, x, s_dati, r, np.linalg.norm(sk), t0, x_star)
+        if not np.isfinite(history["grad_norm"][-1]):
+            break  # divergenza (possibile solo con passo_esatto=False)
     return x, history
 
 
