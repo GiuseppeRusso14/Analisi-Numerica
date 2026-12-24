@@ -68,6 +68,11 @@ def e1():
            [[r.modello, r.dati, str(r.n), kappa(r.kappa), kappa(r.kappa_col), sci(r.err_Cholesky),
              sci(r.err_QR), sci(r.err_SVD), dec(r.R2_SVD, 3)] for r in d.itertuples()])
 
+    d = pd.read_csv(ROOT / "results/e1_origine_errore.csv")
+    scrivi("e1_origine", "llc", ["$H$", "$c$", r"$\|\hat x-x^*\|/\|x^*\|$"],
+           [[("esatta" if r.H == "esatta" else "doppia precisione"),
+             ("esatto" if r.c == "esatto" else "doppia precisione"), sci(r.err_x)] for r in d.itertuples()])
+
     d = pd.read_csv(ROOT / "results/e1_pendenze.csv").pivot(
         index="metodo", columns="scenario", values="pendenza")
     teoria = {"Cholesky": ("2", "2"), "QR": ("1", "2"), "SVD": ("1", "2")}
@@ -103,6 +108,12 @@ def e2():
     d = pd.read_csv(ROOT / "results/e2_ordine.csv").dropna()
     scrivi("e2_ordine", "lccc", ["Metodo", "$p$ misurato", "$C$ misurata", "$C$ teorica"],
            [[r.metodo, dec(r.p, 3), dec(r.C_per_passo, 5), dec(r.C_teorica, 5)] for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e2_passo_bfgs.csv")
+    scrivi("e2_passo_bfgs", "llrc", ["$H_0$", r"Passo $\alpha_k$", "Iterazioni", r"$\|e\|/\|e^{(0)}\|$"],
+           [["$I$" if r.H0 == "I" else r"$\lambda_{\max}I$", r.passo,
+             intero(r.iterazioni) if r.converge else "diverge", sci(r.err_rel) if r.converge else "--"]
+            for r in d.itertuples()])
 
     d = pd.read_csv(ROOT / "results/e2_adam.csv")
     scrivi("e2_adam", "cccc", [r"$\eta$", "Mini-batch", r"Plateau di $\|e\|/\|e^{(0)}\|$",
@@ -151,6 +162,14 @@ def e4():
            [[intero(r.benchmark), perc(r.frazione_spazio, 2), dec(r.mediana, 2), dec(r.casuale_mediana, 2),
              perc(r.ottimo_trovato), perc(r.casuale_ottimo_trovato, 1), dec(r.minuti, 1) + " min",
              dec(r.casuale_minuti, 1) + " min"] for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e4_parametri.csv")
+    righe = []
+    for nome in ("MWG", "NWG"):
+        g = d[d.parametro == nome].sort_values("valore")
+        righe.append([nome, "tempo medio (ms)"] + [dec(v, 0) for v in g.tempo_medio])
+        righe.append(["", "tra le 100 più veloci"] + [str(v) for v in g.tra_le_migliori])
+    scrivi("e4_parametri", "llrrrr", ["Parametro", "", "16", "32", "64", "128"], righe)
 
     d = pd.read_csv(ROOT / "results/e4_cicli_cg.csv")
     scrivi("e4_cicli_cg", "lcccc", ["Metodo", "1° quartile", "Mediana", "3° quartile", "Ottimo trovato"],

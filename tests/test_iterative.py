@@ -113,6 +113,15 @@ def test_bfgs_converge():
     assert np.all(np.diff(h["f"]) <= 1e-12 * h["f"][0])      # f non cresce
 
 
+def test_bfgs_passo_unitario():
+    # con alpha = 1 e H_0 = lambda_max I converge, ma piu' lentamente che con il passo esatto
+    A, b, x_true = make_synthetic(300, 30, KAPPA_A, residual=0.5)
+    x, h = bfgs(A, b, tol=1e-12, maxit=2_000, h0=LMAX, passo_esatto=False)
+    _, h_esatto = bfgs(A, b, tol=1e-12, maxit=2_000, h0=LMAX)
+    assert rel(x, x_true) < 1e-9
+    assert len(h_esatto["f"]) < len(h["f"])
+
+
 # --- ADAM -------------------------------------------------------------------------
 
 def test_adam_primo_passo():

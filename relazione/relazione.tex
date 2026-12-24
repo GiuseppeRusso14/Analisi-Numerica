@@ -12,6 +12,7 @@
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{../figures/}}
+\hypersetup{pdfauthor={Giuseppe Russo},pdftitle={Modelli di prestazioni per l'auto-tuning di kernel GPU}}
 \setlist{itemsep=2pt,topsep=4pt}
 \renewcommand{\arraystretch}{1.15}
 \newcommand{\R}{\mathbb{R}}
@@ -29,6 +30,14 @@ metodi diretti e iterativi per i minimi quadrati a confronto}
 
 \begin{document}
 \maketitle
+\begin{abstract}
+\noindent Un kernel GPU ha molti parametri di configurazione, e trovare i più veloci misurando tutte le combinazioni è
+costoso. Si costruisce un modello di prestazioni ai minimi quadrati su un dataset reale di 241\,600 configurazioni del
+prodotto di matrici, e si confrontano i metodi per calcolarlo: Cholesky sulle equazioni normali, QR di Householder e SVD
+tra i diretti; Richardson, steepest descent, gradiente coniugato, BFGS e ADAM tra gli iterativi. Si misurano l'accuratezza al
+variare del condizionamento, la velocità di convergenza e il costo. Infine si usa il modello per l'auto-tuning:
+riaddestrandolo a cicli, con lo 0{,}41\% dei benchmark si trova la configurazione ottima in 16 prove su 30.
+\end{abstract}
 \tableofcontents
 
 % ======================================================================
@@ -44,13 +53,25 @@ valide (\emph{auto-tuning esaustivo}), ma il costo in tempo di benchmark è molt
 L'alternativa studiata qui è un \textbf{modello di prestazioni}: si misura una parte delle
 configurazioni, si stima il tempo di tutte le altre con una regressione ai minimi quadrati e si
 eseguono solo le più promettenti. Il progetto confronta i metodi numerici, diretti e iterativi, con
-cui si può risolvere questo problema ai minimi quadrati.
+cui si può risolvere questo problema ai minimi quadrati, e risponde a quattro domande:
+\begin{enumerate}
+  \item quante cifre perdono i metodi diretti quando il problema è mal condizionato
+        (sezione~\ref{sec:e1});
+  \item quante iterazioni richiedono i metodi iterativi, e quanto conta il trattamento preliminare dei
+        dati (sezione~\ref{sec:e2});
+  \item quanto costa ciascun metodo (sezione~\ref{sec:e3});
+  \item quanti benchmark si risparmiano nell'auto-tuning, e con quale accuratezza numerica
+        (sezione~\ref{sec:e4}).
+\end{enumerate}
+Le sezioni~\ref{sec:formulazione}--\ref{sec:iterativi} presentano la formulazione e i metodi, le
+sezioni~\ref{sec:discussione} e~\ref{sec:conclusioni} la discussione e le conclusioni.
 
 \subsection{Il dataset}
 Si usa il dataset pubblico \emph{SGEMM GPU kernel performance}~\cite{uci,cltune,sobol}: i tempi di
 esecuzione del prodotto di matrici $2048\times2048$ in singola precisione con il kernel
 \texttt{gemm\_fast} della libreria CLTune su una GPU NVIDIA GTX~680. Ogni configurazione è descritta
-da 14 parametri (tabella~\ref{tab:parametri}) e misurata 4 volte. La tabella~\ref{tab:dataset}
+da 14 parametri (tabella~\ref{tab:parametri}) e misurata 4 volte. Delle $1\,327\,104$ combinazioni
+possibili il dataset contiene le 241\,600 che rispettano i vincoli del kernel. La tabella~\ref{tab:dataset}
 mostra perché la scelta della configurazione conta: i tempi coprono più di due ordini di grandezza.
 
 \begin{table}[ht]
@@ -91,7 +112,13 @@ l'intercetta:
 I modelli sono lineari nei coefficienti, non nei parametri. Ciascuno si considera sui dati
 \emph{grezzi} e \emph{standardizzati}, cioè con le colonne (intercetta esclusa) a media 0 e
 deviazione standard 1. L'80\% delle configurazioni, scelte a caso con seme fissato, forma l'insieme di
-training, il resto quello di test; media e deviazione standard si calcolano solo sul training.
+training, il resto quello di test; media e deviazione standard si calcolano solo sul training. La
+qualità della predizione si misura sul test con il coefficiente di determinazione
+\[
+  R^2=1-\frac{\norm{b-A\hat x}^2}{\norm{b-\bar b}^2},
+\]
+dove $\bar b$ è la media di $b$: vale 1 per una predizione perfetta e 0 per un modello che predice sempre la
+media.
 
 \paragraph{Un rango deficiente reale.} KWG e KWI assumono due soli valori. Se $t\in\{\alpha,\beta\}$
 allora $(t-\alpha)(t-\beta)=0$, cioè
@@ -120,8 +147,8 @@ minimo $x^*$ risolve le \textbf{equazioni normali}
   Hx=c .
 \end{equation}
 Minimizzare $f$, annullare il gradiente e risolvere un sistema lineare sono quindi lo stesso
-problema. Lo si vede anche dal metodo di Newton: poiché $f$ è quadratica, da qualunque
-$x^{(0)}$ un solo passo $H\delta x=-\nabla f(x^{(0)})$ porta in $x^{(0)}+\delta x=H^{-1}c=x^*$. I
+problema. Lo si vede anche applicando il metodo di Newton per i sistemi all'equazione $F(x)=\nabla f(x)=0$: poiché $f$
+è quadratica, da qualunque $x^{(0)}$ un solo passo $H\delta x=-\nabla f(x^{(0)})$ porta in $x^{(0)}+\delta x=H^{-1}c=x^*$. I
 \emph{metodi diretti} risolvono il problema algebrico, i \emph{metodi iterativi} seguono la discesa
 di $f$. Per la teoria dei metodi si fa riferimento alle slide del corso~\cite{slide} e
 a~\cite{qss,npr}.
@@ -137,12 +164,12 @@ l'angolo tra $b$ e $\range(A)$, $\tan\theta=\norm{b-Ax^*}/\norm{Ax^*}$. Per l'er
 valgono le stime~\cite{higham,golub}
 \begin{align}
   \text{equazioni normali e Cholesky:}\quad
-  &\frac{\norm{\hat x-x^*}}{\norm{x^*}}\lesssim c\,u\,\kappa(A)^2, \label{eq:errchol}\\
+  &\frac{\norm{\hat x-x^*}}{\norm{x^*}}\lesssim \gamma\,u\,\kappa(A)^2, \label{eq:errchol}\\
   \text{QR e SVD:}\quad
-  &\frac{\norm{\hat x-x^*}}{\norm{x^*}}\lesssim c\,u\,\bigl(\kappa(A)+\kappa(A)^2\tan\theta\bigr),
+  &\frac{\norm{\hat x-x^*}}{\norm{x^*}}\lesssim \gamma\,u\,\bigl(\kappa(A)+\kappa(A)^2\tan\theta\bigr),
   \label{eq:errqr}
 \end{align}
-con $c$ costante che dipende moderatamente dalle dimensioni. Il vantaggio di QR e SVD è quindi netto
+dove $\gamma$ è una costante che dipende moderatamente dalle dimensioni $m$ e $n$. Il vantaggio di QR e SVD è quindi netto
 quando il residuo è piccolo; con residuo grande è il problema stesso a diventare sensibile
 come $\kappa(A)^2$.
 
@@ -192,8 +219,21 @@ I metodi di questa sezione (\texttt{src/iterative.py}) usano $A$ solo attraverso
 calcola come $A^\top(Ap)$, senza formare $H$, con $4mn$ flop. Si indicano con
 $r^{(k)}=c-Hx^{(k)}=-\nabla f(x^{(k)})$ il residuo, con $e^{(k)}=x^{(k)}-x^*$ l'errore, con
 $\norm{e}_H=(e^\top He)^{1/2}$ la norma dell'energia e, solo in questa sezione, con
-$\kappa=\kappa(H)$. L'arresto avviene quando
-$\norm{\nabla f(x^{(k)})}\le\mathrm{toll}\cdot\norm{\nabla f(x^{(0)})}$.
+$\kappa=\kappa(H)$.
+
+Tranne ADAM, sono tutti \emph{metodi discendenti}: a ogni passo si sceglie una direzione $p^{(k)}$ con
+$(p^{(k)})^\top\nabla f(x^{(k)})<0$, lungo la quale $f$ decresce, e un passo $\alpha_k>0$, e si pone
+\[
+  x^{(k+1)}=x^{(k)}+\alpha_kp^{(k)} .
+\]
+Se $\alpha_k$ minimizza $f$ lungo $p^{(k)}$, annullando la derivata di $\alpha\mapsto f(x^{(k)}+\alpha p^{(k)})$ si ottiene
+il \emph{passo esatto}
+\begin{equation}\label{eq:passo}
+  \alpha_k=\frac{(p^{(k)})^\top r^{(k)}}{(p^{(k)})^\top Hp^{(k)}} .
+\end{equation}
+I metodi differiscono per la scelta di $p^{(k)}$ e $\alpha_k$. Per l'arresto si usa il criterio del residuo in forma
+relativa, $\norm{\nabla f(x^{(k)})}\le\mathrm{toll}\cdot\norm{\nabla f(x^{(0)})}$; il criterio dello step è discusso nella
+sezione~\ref{sec:e2}.
 
 \subsection{Richardson, cioè gradiente a passo fisso}
 \[
@@ -210,7 +250,8 @@ $I-\alpha H$ e dà
 Infatti lungo l'autovettore di $\lambda_i$ l'errore è moltiplicato a ogni passo per
 $1-\alpha\lambda_i$, e il massimo di $|1-\alpha\lambda_i|$ è minimo quando
 $1-\alpha\lambda_{\min}=\alpha\lambda_{\max}-1$. La convergenza è lineare, con costante $\rho$. È anche
-l'iterazione di punto fisso di $\varphi(x)=x+\alpha(c-Hx)$.
+l'iterazione di punto fisso di $\varphi(x)=x+\alpha(c-Hx)$, la cui matrice jacobiana $I-\alpha H$ è costante: la condizione
+di convergenza è che il suo raggio spettrale sia minore di 1.
 
 \subsection{Scelta del passo: autovalori estremi}
 Il passo richiede $\lambda_{\max}$ e $\lambda_{\min}$, stimati in \texttt{src/eigen.py} con:
@@ -222,12 +263,15 @@ Il passo richiede $\lambda_{\max}$ e $\lambda_{\min}$, stimati in \texttt{src/ei
   \item i \textbf{cerchi di Gershgorin}: ogni autovalore dista da qualche $h_{ii}$ al più
         $R_i=\sum_{j\ne i}|h_{ij}|$, quindi $\lambda_{\max}\le\max_i(h_{ii}+R_i)$.
 \end{itemize}
+Ordinati gli autovalori $\lambda_1>\lambda_2\ge\dots\ge\lambda_n$, la direzione di $q^{(k)}$ converge come
+$(\lambda_2/\lambda_1)^k$ nel metodo delle potenze e come $(\lambda_n/\lambda_{n-1})^k$ in quello delle potenze
+inverse: il numero di iterazioni dipende dalla separazione degli autovalori, non da $n$.
 Il quoziente di Rayleigh approssima $\lambda_{\max}$ per difetto, perciò $2/\nu$ può cadere sul bordo
-dell'intervallo di convergenza; il passo $2/\max_i(h_{ii}+R_i)$ è invece sempre ammissibile, ma più
-piccolo.
+dell'intervallo di convergenza; il passo $2/\max_i(h_{ii}+R_i)$ è invece ammissibile ogni volta che la maggiorazione di
+Gershgorin è stretta, come accade nei nostri dati, ma è più piccolo.
 
 \subsection{Steepest descent}
-Si sceglie a ogni iterazione il passo che minimizza $f$ lungo $r^{(k)}$:
+La direzione è $p^{(k)}=r^{(k)}=-\nabla f(x^{(k)})$, con il passo esatto~\eqref{eq:passo}:
 \[
   x^{(k+1)}=x^{(k)}+\alpha_kr^{(k)},\qquad
   \alpha_k=\frac{(r^{(k)})^\top r^{(k)}}{(r^{(k)})^\top Hr^{(k)}} .
@@ -253,7 +297,7 @@ In aritmetica esatta il metodo termina in al più $n$ iterazioni, e
 \]
 \end{teorema}
 Il numero di iterazioni cresce come $\sqrt\kappa$ anziché come $\kappa$. Nel codice si usa la variante
-CGLS, che aggiorna il residuo dei dati $s=b-Ax$ e calcola $r=A^\top s$: è equivalente, ma più accurata
+CGLS, che aggiorna il residuo dei dati $b-Ax^{(k)}$ e calcola $r^{(k)}=A^\top(b-Ax^{(k)})$: è equivalente, ma più accurata
 in aritmetica di macchina.
 
 \subsection{Quasi-Newton BFGS}
@@ -267,15 +311,16 @@ Si sostituisce $H$ con un'approssimazione $H_k$ costruita dai gradienti, con $H_
   -\frac{H_ks^{(k)}(s^{(k)})^\top H_k}{(s^{(k)})^\top H_ks^{(k)}},
 \end{gathered}
 \]
-con $s^{(k)}=x^{(k+1)}-x^{(k)}$ e $y^{(k)}=\nabla f(x^{(k+1)})-\nabla f(x^{(k)})$. L'aggiornamento
-soddisfa l'equazione della secante $H_{k+1}s^{(k)}=y^{(k)}$ e conserva la definita positività, perché
-qui $(y^{(k)})^\top s^{(k)}=(s^{(k)})^\top Hs^{(k)}>0$. Il passo $\alpha_k$ è quello esatto, calcolato con
-la vera $H$. Su una quadratica, con $H_0=I$ e passo esatto, BFGS genera in aritmetica esatta le stesse
+con $s^{(k)}=x^{(k+1)}-x^{(k)}$ e $y^{(k)}=\nabla f(x^{(k+1)})-\nabla f(x^{(k)})$. L'aggiornamento,
+somma di due termini di rango uno, soddisfa l'equazione della secante $H_{k+1}s^{(k)}=y^{(k)}$ e conserva la definita positività, perché
+qui $(y^{(k)})^\top s^{(k)}=(s^{(k)})^\top Hs^{(k)}>0$. Il passo $\alpha_k$ è quello esatto~\eqref{eq:passo}, con la vera
+$H$ al denominatore. Se al suo posto si usa l'approssimazione $H_k$, da $H_kp^{(k)}=r^{(k)}$ segue $\alpha_k=1$, cioè il passo
+di quasi-Newton pieno; le due scelte sono confrontate nella sezione~\ref{sec:e2}. Su una quadratica, con $H_0=I$ e passo esatto, BFGS genera in aritmetica esatta le stesse
 iterate del gradiente coniugato~\cite{nocedal}.
 
 \subsection{ADAM}
 ADAM~\cite{adam} usa a ogni passo il gradiente medio su un sottoinsieme casuale $B_k$ di righe
-(\emph{mini-batch}):
+(\emph{mini-batch}). Posti $m_0=v_0=0$, per $k=1,2,\dots$
 \[
 \begin{gathered}
   g_k=\frac1{|B_k|}A_{B_k}^\top(A_{B_k}x_k-b_{B_k}),\quad
@@ -289,8 +334,11 @@ passo costa $O(|B_k|\,n)$. Con $\eta$ costante e residuo non nullo il metodo rag
 \emph{intorno} di $x^*$: in $x^*$ si annulla il gradiente completo, non quello del singolo mini-batch.
 
 \subsection{Ordine di convergenza}
-L'ordine $p$ e la costante $C$ in $\norm{e^{(k+1)}}\approx C\norm{e^{(k)}}^p$ si stimano da tre errori
-consecutivi:
+Un metodo ha ordine $p$ e costante asintotica $C\ne0$ se
+\[
+  \lim_{k\to\infty}\frac{\norm{e^{(k+1)}}}{\norm{e^{(k)}}^p}=C ;
+\]
+per $p=1$ la convergenza è lineare e deve essere $C<1$. Le due quantità si stimano da tre errori consecutivi:
 \[
   p\approx\frac{\log(\norm{e^{(k+1)}}/\norm{e^{(k)}})}{\log(\norm{e^{(k)}}/\norm{e^{(k-1)}})},\qquad
   C\approx\frac{\norm{e^{(k+1)}}}{\norm{e^{(k)}}^p} .
@@ -327,7 +375,8 @@ cresce fino a oltre $10^7$, e la~\eqref{eq:errchol} farebbe prevedere per M3 la 
 cifre. L'errore di Cholesky resta invece dell'ordine di $10^{-10}$. Il cattivo condizionamento dei dati
 grezzi è infatti dovuto in gran parte alle diverse scale delle colonne, e l'errore di Cholesky è
 sostanzialmente insensibile a una riscalatura $A\to AD$ con $D$ diagonale: nella stima conta il
-condizionamento della matrice con colonne ben scalate~\cite{sluis,higham}. L'$R^2$ sul test è lo stesso
+condizionamento della matrice con colonne ben scalate~\cite{sluis,higham}. Per questo la standardizzazione,
+che pure riduce molto $\kappa(A)$, non rende Cholesky più accurato. L'$R^2$ sul test è lo stesso
 per i tre metodi: l'errore numerico è trascurabile rispetto a quello del modello.
 
 \begin{table}[ht]
@@ -336,6 +385,20 @@ per i tre metodi: l'errore numerico è trascurabile rispetto a quello del modell
 \input{tabelle/e1_modelli}
 \caption{Errore relativo sui coefficienti dei tre metodi diretti e $R^2$ sull'insieme di
 test.}\label{tab:modelli}
+\end{table}
+
+\paragraph{Origine dell'errore di Cholesky.} Sui dati standardizzati l'errore di Cholesky supera
+$u\,\kappa(A)^2$, che per M2 vale $2{,}3\cdot10^{-13}$. La tabella~\ref{tab:origine} mostra dove nasce: se $H$ è
+calcolata senza errori di arrotondamento, l'errore si riduce di oltre 60 volte. La perdita di accuratezza è
+quindi nella formazione di $A^\top A$, non nella fattorizzazione: con colonne a media nulla ogni elemento di $H$ è
+una somma di $m$ termini di segno diverso, che in parte si cancellano. QR e SVD evitano il problema perché
+lavorano direttamente su $A$.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e1_origine}
+\caption{M2 standardizzato: errore di Cholesky con $H=A^\top A$ e $c=A^\top b$ calcolati in doppia precisione
+oppure con un solo arrotondamento finale.}\label{tab:origine}
 \end{table}
 
 \paragraph{Dipendenza da $\kappa(A)$.} Per verificare la~\eqref{eq:errchol} e la~\eqref{eq:errqr} serve un
@@ -365,9 +428,9 @@ $10^4<\kappa(A)<10^8$.}\label{tab:pendenze}
 Le pendenze misurate (figura~\ref{fig:e1} e tabella~\ref{tab:pendenze}) sono in accordo con la teoria.
 L'errore di Cholesky cresce come $\kappa(A)^2$ in entrambi i casi, e il metodo fallisce quando
 $u\,\kappa(A)^2$ si avvicina a 1. QR e SVD crescono come $\kappa(A)$ con residuo nullo e come
-$\kappa(A)^2$ con il residuo del modello, restando comunque, per
-$\kappa(A)>10^4$, più accurati di Cholesky di almeno due ordini di grandezza. Per $\kappa(A)$ piccolo l'errore di QR è costante: domina l'arrotondamento nelle
-somme su $m$ righe.
+$\kappa(A)^2$ con il residuo del modello, restando comunque, per $\kappa(A)>10^4$, più accurati di Cholesky di almeno
+due ordini di grandezza. Per $\kappa(A)$ piccolo l'errore di QR è costante: domina l'arrotondamento nelle somme su $m$
+righe.
 
 L'errore sulle predizioni è molto minore di quello sui coefficienti. Nel caso (a), per
 $\kappa(A)\approx1{,}7\cdot10^7$, Cholesky commette un errore del 9\% su $x$ ma solo di
@@ -402,8 +465,10 @@ convergono (tabella~\ref{tab:metodi} e figura~\ref{fig:e2}). Il gradiente coniug
 contro le 9\,752 della steepest descent e le 17\,115 di Richardson, a parità di costo per iterazione: è
 l'effetto di $\sqrt{\kappa}$ al posto di $\kappa$. Sui dati grezzi, dopo 1000 iterazioni, l'errore dei metodi
 del gradiente è ancora pari a quello iniziale. Con $\kappa(H)\approx2\cdot10^{11}$ Richardson richiederebbe un
-numero di iterazioni dell'ordine di $10^{12}$. Per i metodi iterativi la standardizzazione è quindi
-indispensabile, mentre per quelli diretti aveva un effetto modesto (sezione~\ref{sec:e1}).
+numero di iterazioni dell'ordine di $10^{12}$. Per i metodi iterativi è quindi indispensabile riscalare le colonne. A CG e
+BFGS basta questo; per i metodi del gradiente, il cui numero di iterazioni cresce come $\kappa(H)$, conta anche
+l'ulteriore fattore 33 dovuto alla centratura. Per i metodi diretti, invece, la standardizzazione aveva un effetto modesto
+(sezione~\ref{sec:e1}).
 
 \begin{table}[ht]
 \centering\small
@@ -427,6 +492,11 @@ ancora dell'1,6\%. Sui dati standardizzati Richardson con il passo di Gershgorin
 passo ottimo, ma con un errore circa 600 volte più grande; per ridurre l'errore di un fattore $10^4$ gli
 servono 9\,320 iterazioni invece di 6\,336.
 
+Il criterio dello step, $\norm{x^{(k+1)}-x^{(k)}}<\mathrm{toll}$, è ancora meno affidabile, perché uno spostamento piccolo può
+dipendere da un passo $\alpha_k$ piccolo e non dalla vicinanza alla soluzione. Sui dati grezzi, con
+$\mathrm{toll}=10^{-6}$, arresterebbe CG dopo 55 iterazioni e Richardson con il passo di Gershgorin dopo 597, in entrambi
+i casi con un errore ancora vicino al 100\%.
+
 \paragraph{Stime teoriche e ordine di convergenza.} Gli errori misurati restano sempre sotto le stime della
 sezione~\ref{sec:iterativi}. Per Richardson e steepest descent si trova $p=1$, con costante vicina a quella
 teorica (tabella~\ref{tab:ordine}). Nella steepest descent il fattore di riduzione alterna due valori, per
@@ -447,6 +517,18 @@ dati standardizzati, la differenza resta sotto $10^{-8}$ fino all'iterazione 17,
 è garantita solo dalla ricorrenza a due termini, mentre BFGS conserva nella matrice $H_k$ l'informazione di
 tutte le direzioni: gli bastano 62 iterazioni invece di 117. Il prezzo è una matrice $n\times n$ in memoria e
 una fattorizzazione per iterazione.
+
+La tabella~\ref{tab:passobfgs} mostra l'importanza del passo. Con $\alpha_k=1$, cioè con $H_k$ al denominatore
+della~\eqref{eq:passo}, e $H_0=I$ il metodo diverge: il primo passo è $x^{(1)}=-\nabla f(0)$, enorme perché gli autovalori di $H$
+sono molto maggiori di 1. Con $H_0=\lambda_{\max}I$, che ha la scala giusta, il passo unitario converge, ma richiede quasi 5
+volte le iterazioni del passo esatto.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e2_passo_bfgs}
+\caption{BFGS sui dati standardizzati con passo esatto e con passo unitario, per due scelte di
+$H_0$.}\label{tab:passobfgs}
+\end{table}
 
 \begin{figure}[ht]
 \centering
@@ -469,14 +551,15 @@ colonna: prima epoca con errore minore del doppio del plateau.}\label{tab:adam}
 
 \subsection{Costo computazionale}\label{sec:e3}
 I tempi sono misurati su un processore Apple~M3 con NumPy e la libreria Accelerate, sui dati standardizzati;
-ogni valore è il minimo su più ripetizioni (una sola per i metodi con migliaia di iterazioni). Per la SVD ridotta con $U$ e $V$ si stimano
-$6mn^2+20n^3$ flop~\cite{golub}.
+ogni valore è il minimo su più ripetizioni (una sola per i metodi con migliaia di iterazioni). Per la SVD ridotta,
+con $U$ e $V$, si stimano $6mn^2+20n^3$ flop~\cite{golub}.
 
 \paragraph{Crescita con $m$ e $n$.} La figura~\ref{fig:e3} e la tabella~\ref{tab:pendenzecosto} confrontano i
 tempi con le potenze previste: $mn^2$ per i metodi diretti, $mn$ per un'iterazione del gradiente coniugato.
 L'accordo è buono per QR in $n$ e per Cholesky in $m$. Negli altri casi le pendenze si discostano da quelle
-teoriche perché il tempo non dipende solo dai flop: per dimensioni piccole pesano i costi fissi, per matrici che
-non entrano nella memoria cache pesa il trasferimento dei dati.
+teoriche. La spiegazione più plausibile, non verificata separatamente, è che il tempo non dipende solo dai flop: per
+dimensioni piccole pesano i costi fissi, per matrici che non entrano nella memoria cache pesa il trasferimento dei
+dati.
 
 \begin{figure}[ht]
 \centering
@@ -495,8 +578,8 @@ grandi.}\label{tab:pendenzecosto}
 la metà dei flop di QR, ma è oltre cento volte più veloce. Quasi tutto il suo lavoro è il prodotto $A^\top A$,
 un'operazione tra matrici che riusa i dati in cache e sfrutta al meglio il processore. La nostra QR applica invece
 una riflessione alla volta con un ciclo Python; la QR a blocchi di LAPACK, con gli stessi flop, è da 5 a 8 volte più
-veloce a seconda dell'esecuzione. La differenza residua rispetto a Cholesky dipende quindi dal tipo di operazioni, non
-dall'implementazione in Python.
+veloce a seconda dell'esecuzione. La differenza che rimane rispetto a Cholesky dipende dall'algoritmo e dal
+tipo di operazioni, non dal ciclo Python.
 
 \begin{table}[ht]
 \centering\small
@@ -507,10 +590,12 @@ nello stesso tempo.}\label{tab:velocita}
 
 \paragraph{Diretti o iterativi?} In termini di flop, $k$ iterazioni di CG costano meno di Cholesky se
 $4mnk<mn^2$, cioè $k<n/4\approx28$. In termini di tempo la soglia è molto più bassa, circa 2 iterazioni, perché
-il prodotto matrice-vettore usa ogni elemento di $A$ una sola volta ed è limitato dalla velocità della memoria.
+la velocità in flop al secondo del prodotto matrice-vettore è molto minore (tabella~\ref{tab:velocita}): ogni elemento
+di $A$ letto dalla memoria si usa una sola volta.
 Per questo problema i metodi diretti sono quindi preferibili: con tolleranza $10^{-8}$ (tabella~\ref{tab:tempi})
 CG richiede circa 30 volte il tempo di Cholesky, e i metodi del gradiente migliaia di volte. La soglia però cresce
-con $n$: i metodi iterativi diventano competitivi quando $n$ è molto grande e il problema è ben condizionato,
+con $n$: nelle misure della figura~\ref{fig:e3} un Cholesky equivale a circa 1 iterazione di CG per $n=15$ e a più di 5
+per $n=478$. I metodi iterativi diventano competitivi quando $n$ è molto grande e il problema è ben condizionato,
 oppure quando $A$ è sparsa e formare $H$ non conviene.
 
 \begin{table}[ht]
@@ -529,6 +614,21 @@ l'ottimo, 13{,}3 ms. Le configurazioni entro il 10\% dall'ottimo sono solo 5. Il
 sono estratte senza ripetizione da $N$, la migliore ha rango maggiore di $r$ con probabilità
 $\binom{N-r}{B}/\binom NB$.
 
+\paragraph{Quali configurazioni sono veloci.} L'ottimo si ha con MWG = NWG = 128, KWG = 16, MDIMC = 16,
+NDIMC = MDIMA = NDIMB = 32, KWI = 8, VWM = 2, VWN = 4, STRM = 1, STRN = 0, SA = SB = 1. Guardando un parametro alla volta
+non lo si troverebbe (tabella~\ref{tab:parametri2}): in media MWG = 128 e NWG = 128 sono i valori \emph{peggiori}, eppure
+tutte le 100 configurazioni più veloci hanno MWG e NWG pari a 64 o 128, e tutte copiano i blocchi in memoria locale
+(SA = SB = 1). L'effetto di un parametro dipende quindi dagli altri, e un modello senza interazioni sbaglia direzione:
+addestrati entrambi sull'1\% delle configurazioni, le 100 proposte di M1 hanno un tempo mediano pari a 6{,}3 volte l'ottimo,
+peggiore di quello di una configurazione tipica (5{,}2), contro 2{,}1 per M2.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e4_parametri}
+\caption{Media geometrica dei tempi e presenze tra le 100 configurazioni più veloci, per valore di MWG e
+NWG.}\label{tab:parametri2}
+\end{table}
+
 \paragraph{In un colpo solo.} Si addestra M2 su una frazione casuale delle configurazioni e si misurano le 100 con
 tempo previsto minore. La tabella~\ref{tab:colpo} mostra che questa strategia \emph{non} offre un vantaggio
 sostanziale: con un campione di training ampio, la ricerca casuale trova da sola configurazioni altrettanto buone.
@@ -544,10 +644,12 @@ non distingue tra loro le configurazioni migliori.
 misure di training. Ultima colonna: mediana della ricerca casuale con gli stessi benchmark.}\label{tab:colpo}
 \end{table}
 
-\paragraph{A cicli.} Si parte da 250 configurazioni casuali; a ogni ciclo si addestra M2 su tutte le misure
-disponibili, si misurano le 50 configurazioni non ancora provate con tempo previsto minore e si aggiungono ai dati.
+\paragraph{A cicli.} Si parte da 250 configurazioni casuali; a ogni ciclo si addestra M2, standardizzato, su tutte le
+misure disponibili, si misurano le 50 configurazioni non ancora provate con tempo previsto minore e si aggiungono ai dati.
 In questo modo i dati si concentrano nella regione delle configurazioni veloci e il modello diventa accurato dove
-serve. La procedura è ripetuta con 30 campioni iniziali diversi.
+serve. I minimi quadrati si risolvono con la SVD troncata, perché in un campione piccolo alcune colonne possono
+risultare dipendenti. La procedura è ripetuta con 30 campioni iniziali diversi; i valori 250 e 50 sono stati fissati
+dopo prove preliminari.
 
 \begin{table}[ht]
 \centering\small
@@ -566,7 +668,7 @@ tra tempi previsti e tempi veri con la soluzione dei minimi quadrati fermata dop
 \end{figure}
 
 Il vantaggio ora è netto (tabella~\ref{tab:cicli} e figura~\ref{fig:e4}, a sinistra). Con 1000 benchmark, lo 0{,}41\%
-dello spazio, in più della metà delle prove si trova la configurazione ottima, mentre la ricerca casuale ha una
+dello spazio, in 16 prove su 30 si trova la configurazione ottima (53\%, con un errore standard di circa 9 punti), mentre la ricerca casuale ha una
 mediana di 1{,}26 volte l'ottimo. Poiché le configurazioni proposte sono veloci, anche il tempo di misura è minore:
 meno di 5 minuti, contro i circa 15 della ricerca casuale e le 58 ore del tuning esaustivo. Con altre scelte dei
 parametri (250 misure iniziali e cicli da 25, oppure 500 e cicli da 50) la mediana raggiunge l'ottimo entro 1500
@@ -587,7 +689,87 @@ metodo iterativo fino a $10^{-8}$ non migliora il risultato dell'applicazione.
 iterazioni: rapporto con l'ottimo su 30 prove.}\label{tab:cicligc}
 \end{table}
 
-\clearpage  % figure e tabelle prima della bibliografia
+% ======================================================================
+\section{Discussione}\label{sec:discussione}
+
+\subsection{Quale metodo scegliere}
+Nessun metodo è il migliore in assoluto: la scelta dipende dal condizionamento, dalle dimensioni e dall'accuratezza
+richiesta. La tabella~\ref{tab:scelta} riassume le indicazioni degli esperimenti.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+Metodo & Quando conviene & Limiti osservati \\
+\midrule
+Cholesky & $n$ moderato, colonne non quasi dipendenti: è il più veloce & errore proporzionale a $\kappa(A)^2$; fallisce con
+rango deficiente \\
+QR & servono coefficienti accurati & con rango deficiente dà coefficienti enormi senza segnalarlo \\
+SVD troncata & rango incerto, campioni piccoli & più flop degli altri metodi diretti \\
+Gradiente coniugato & $n$ molto grande o $A$ sparsa, accuratezza moderata & richiede colonne ben scalate \\
+BFGS & $n$ moderato; si estende a funzioni non quadratiche & matrice $n\times n$ in memoria; passo da scegliere con cura \\
+Richardson, steepest descent & utili come riferimento teorico & iterazioni proporzionali a $\kappa(H)$ \\
+ADAM & dati molto numerosi, modelli non quadratici & con $\eta$ costante si ferma a un errore dello 0{,}3--1{,}4\% \\
+\bottomrule
+\end{tabularx}
+\caption{Scelta del metodo. Le indicazioni su matrici sparse, $n$ molto grande e funzioni non quadratiche derivano
+dalla teoria e non sono state verificate in questo lavoro.}\label{tab:scelta}
+\end{table}
+
+Per il modello di prestazioni qui considerato, con $n=114$ e matrice densa, i metodi diretti sono la scelta naturale:
+Cholesky se la matrice ha sicuramente rango pieno, la SVD troncata nei cicli di auto-tuning, dove i campioni sono piccoli e
+il suo costo è trascurabile rispetto a quello dei benchmark.
+
+\subsection{Il condizionamento ha effetti diversi sui diversi metodi}
+Il numero $\kappa(A)$ da solo non basta a prevedere le difficoltà. Sui dati grezzi è molto grande soprattutto per le diverse
+scale delle colonne. L'errore di Cholesky ne risente poco, mentre i metodi del gradiente restano fermi. Quando invece due
+colonne sono quasi dipendenti, riscalare non serve e Cholesky perde cifre fino a fallire. Prima di scegliere un metodo conviene
+quindi chiedersi da dove viene il cattivo condizionamento: se dalla scala, basta un trattamento preliminare dei dati; se
+dalla dipendenza tra le colonne, occorre eliminarle o usare la SVD troncata.
+
+\subsection{Errore numerico ed errore del modello}
+Per l'auto-tuning l'errore dominante è quello del modello. I tre metodi diretti danno lo stesso $R^2$, e 50 iterazioni di CG
+producono risultati indistinguibili da quelli della soluzione esatta. Raggiunta un'accuratezza sufficiente, ridurre ancora
+l'errore sui coefficienti non migliora la scelta delle configurazioni. La migliorano invece le interazioni incluse nel
+modello e, soprattutto, i dati con cui lo si addestra: lo stesso modello, risolto con lo stesso metodo, non dà un vantaggio
+sostanziale sulla ricerca casuale se addestrato una volta sola, e trova spesso l'ottimo se riaddestrato a cicli.
+
+\subsection{Limiti}
+\begin{itemize}
+  \item I dati riguardano un solo kernel e una sola GPU: i risultati della sezione~\ref{sec:e4} non si estendono
+        automaticamente ad altri casi.
+  \item Le frequenze con cui si trova l'ottimo sono stimate su 30 prove, e i parametri della procedura a cicli sono stati
+        fissati dopo prove preliminari sullo stesso dataset.
+  \item Il tempo dei benchmark non comprende la compilazione dei kernel, e l'ottimo è noto solo perché il dataset è
+        completo: in un caso reale servirebbe un criterio per decidere quando fermarsi.
+  \item Le pendenze dell'errore sono state misurate rendendo artificialmente quasi dipendenti due colonne reali, perché
+        i dati originali non offrono una variazione graduale del condizionamento.
+  \item I tempi della sezione~\ref{sec:e3} dipendono dal computer e dalle librerie, e la nostra QR risente del ciclo Python.
+\end{itemize}
+
+% ======================================================================
+\section{Conclusioni}\label{sec:conclusioni}
+Le risposte alle quattro domande dell'introduzione sono le seguenti.
+\begin{enumerate}
+  \item \textbf{Accuratezza.} L'errore delle equazioni normali cresce come $\kappa(A)^2$. Quello di QR e SVD cresce come
+        $\kappa(A)$ con residuo nullo e come $\kappa(A)^2$ con il residuo del modello, ma resta molto più piccolo. La perdita di
+        accuratezza di Cholesky avviene nel formare $A^\top A$. Con rango deficiente solo la SVD troncata dà una soluzione
+        utilizzabile.
+  \item \textbf{Convergenza.} Sui dati standardizzati il gradiente coniugato converge in 117 iterazioni e BFGS in 62, contro
+        le 9\,752 della steepest descent. Sui dati grezzi i metodi del gradiente sono praticamente fermi.
+  \item \textbf{Costo.} Per questo problema il metodo più veloce è Cholesky. Il numero di flop non basta a prevedere i
+        tempi, che dipendono anche dal tipo di operazioni.
+  \item \textbf{Applicazione.} Con il modello riaddestrato a cicli e 1000 benchmark, lo 0{,}41\% dello spazio, si trova la
+        configurazione ottima in 16 prove su 30. La ricerca casuale, con gli stessi benchmark, si ferma in mediana a 1{,}26
+        volte l'ottimo.
+\end{enumerate}
+Il risultato più utile per l'applicazione è che, una volta scelto un metodo numerico adeguato al condizionamento, conta di
+più quali dati si raccolgono che con quante cifre si risolve il sistema.
+
+Tra gli sviluppi possibili: ripetere la prova su altri kernel e altre GPU; definire un criterio d'arresto per la procedura a
+cicli; confrontare M2 con modelli non lineari, per i quali la forma chiusa non esiste e metodi come BFGS e ADAM
+sono la scelta naturale.
+
 % ======================================================================
 \begin{thebibliography}{99}\small
 \bibitem{uci} \emph{SGEMM GPU kernel performance}, UCI Machine Learning Repository, licenza CC BY 4.0,
@@ -624,5 +806,7 @@ python -m experiments.e3_costo              # tempi di esecuzione
 python -m experiments.e4_autotuning         # applicazione all'auto-tuning
 python -m relazione.tabelle                 # tabelle di questa relazione
 \end{verbatim}
-I singoli esperimenti si eseguono anche separatamente con gli ultimi comandi. Gli esperimenti salvano le tabelle in \texttt{results/} e i grafici in \texttt{figures/}.
+I singoli esperimenti si possono eseguire anche separatamente. Le tabelle dei risultati vengono salvate in
+\texttt{results/}, i grafici in \texttt{figures/}. I semi casuali sono fissati: cambiano da un'esecuzione all'altra solo
+i tempi della sezione~\ref{sec:e3}.
 \end{document}

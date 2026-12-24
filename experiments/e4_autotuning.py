@@ -4,7 +4,8 @@ Il costo e' il numero di benchmark, il risultato e' il rapporto (miglior tempo t
 Riferimento a parita' di benchmark: la ricerca casuale, di cui si calcola la distribuzione esatta.
   1. in un colpo solo: training su una frazione f casuale, benchmark delle top-k previste;
   2. a cicli: 250 misure casuali, poi 50 alla volta scelte dal modello, riaddestrato ogni volta;
-  3. quanta accuratezza numerica serve: CG, steepest descent e ADAM fermati dopo k iterazioni.
+  3. quanta accuratezza numerica serve: CG, steepest descent e ADAM fermati dopo k iterazioni;
+  4. cosa distingue le configurazioni migliori, e perche' servono le interazioni (M1 contro M2).
 
 Esecuzione: python -m experiments.e4_autotuning   (circa un minuto)
 Produce results/e4_*.csv e figures/e4_autotuning.png.
@@ -15,7 +16,7 @@ from scipy.special import gammaln
 from scipy.stats import rankdata
 
 from experiments.common import plt, save_csv, save_figure
-from src.data import build_features, load_sgemm
+from src.data import PARAMS, build_features, load_sgemm
 from src.direct import solve_svd
 from src.iterative import adam, conjugate_gradient, steepest_descent
 from src.tuning import fit_model, migliori, tuning_a_cicli
@@ -122,6 +123,32 @@ def accuratezza(A, tempi, ordinati):
     return ordinamento, save_csv(rows, "e4_cicli_cg")
 
 
+def parametri(P, tempi, quante=100):
+    """Parte 4: per ogni valore di ogni parametro, media geometrica dei tempi e presenze tra
+    le `quante` configurazioni piu' veloci."""
+    log_t = np.log(tempi)
+    ordine = np.argsort(tempi)
+    rows = []
+    for j, nome in enumerate(PARAMS):
+        for v in np.unique(P[:, j]):
+            sel = P[:, j] == v
+            rows.append({"parametro": nome, "valore": int(v), "ottimo": bool(P[ordine[0], j] == v),
+                         "tempo_medio": np.exp(log_t[sel].mean()),
+                         "tra_le_migliori": int(np.sum(P[ordine[:quante], j] == v))})
+    return save_csv(rows, "e4_parametri")
+
+
+def interazioni(P, A2, tempi, ordinati):
+    """Le 100 configurazioni proposte da M1 (senza interazioni) e da M2, training 1%."""
+    rows = []
+    for nome, A in (("M1", build_features(P, 1)[0]), ("M2", A2)):
+        top = [tempi[migliori(A @ fit_model(A[tr], np.log(tempi[tr])), 100, tr)]
+               for tr in campioni(len(tempi), 2_416, 10)]
+        rows.append({"modello": nome, "migliore_dei_100": np.median([t.min() for t in top]) / ordinati[0],
+                     "mediana_dei_100": np.median([np.median(t) for t in top]) / ordinati[0]})
+    return save_csv(rows, "e4_interazioni")
+
+
 def figura(c, ordinati, ordinamento):
     fig, (sx, dx) = plt.subplots(1, 2, figsize=(9.6, 4.0))
     B = np.arange(10, c.shape[1] + 1, 10)
@@ -165,6 +192,8 @@ def main():
     tab = ordinamento[ordinamento.iterazioni > 0].pivot(index="iterazioni", columns="metodo", values="spearman")
     print(f"\nE4.3 Spearman (soluzione esatta: {ordinamento.spearman[0]:.4f})\n{tab.round(4)}")
     print("\ntuning a cicli con CG, 1000 benchmark\n" + cg.to_string(**fmt))
+    print("\nE4.4 parametri\n" + parametri(P, tempi).to_string(**fmt))
+    print("\nproposte di M1 e M2\n" + interazioni(P, A, tempi, ordinati).to_string(**fmt))
     figura(c, ordinati, ordinamento)
 
 

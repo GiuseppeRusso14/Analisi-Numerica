@@ -6,7 +6,8 @@ Stesso campione di 20.000 configurazioni di E1; x* da reference_solution, x^(0) 
      con le stime teoriche, ordine di convergenza p e costante C;
   3. effetto del preprocessing: dati grezzi, colonne a norma 1, standardizzati;
   4. BFGS e gradiente coniugato: quando le iterate smettono di coincidere;
-  5. ADAM: plateau al variare di eta e del mini-batch.
+  5. passo di BFGS: esatto (con H) oppure unitario (con H_k al denominatore);
+  6. ADAM: plateau al variare di eta e del mini-batch.
 Un'iterazione dei metodi con gradiente completo e un'epoca di ADAM costano uguale: 4mn flop.
 
 Esecuzione: python -m experiments.e2_convergenza   (circa un minuto)
@@ -136,6 +137,32 @@ def bfgs_contro_cg(matrici, b, stelle, kmax=60):
     return save_csv(rows, "e2_bfgs_cg")
 
 
+def passo_bfgs(A, b, x_star, lmax):
+    """BFGS con passo esatto o unitario, per due scelte di H_0. Senza convergenza: err_rel = inf."""
+    rows = []
+    for nome, h0 in (("I", 1.0), ("lambda_max I", lmax)):
+        for passo, esatto in (("esatto", True), ("unitario", False)):
+            with np.errstate(over="ignore", invalid="ignore"):
+                _, h = bfgs(A, b, tol=TOL, maxit=1_000, x_star=x_star, h0=h0, passo_esatto=esatto)
+            converge = bool(h["grad_norm"][-1] <= TOL * h["grad_norm"][0])
+            rows.append({"H0": nome, "passo": passo, "converge": converge, "iterazioni": len(h["err"]) - 1,
+                         "err_rel": h["err"][-1] / h["err"][0] if converge else np.inf,
+                         "err_rel_max": np.nanmax(h["err"]) / h["err"][0]})
+    return save_csv(rows, "e2_passo_bfgs")
+
+
+def criterio_step(storie, toll=1e-6):
+    """Prima iterazione con ||x^(k) - x^(k-1)|| < toll ed errore relativo in quel momento."""
+    rows = []
+    for dati, metodi in storie.items():
+        for metodo, h in metodi.items():
+            k = np.flatnonzero(np.array(h["step_norm"][1:]) < toll)
+            rows.append({"dati": dati, "metodo": metodo, "toll": toll,
+                         "iterazione": k[0] + 1 if k.size else np.nan,
+                         "err_rel": h["err"][k[0] + 1] / h["err"][0] if k.size else np.nan})
+    return save_csv(rows, "e2_criterio_step")
+
+
 def prove_adam(A, b, x_star):
     """Plateau = mediana dell'errore relativo nelle ultime 100 epoche."""
     rows, storie = [], {}
@@ -218,14 +245,18 @@ def main():
     print("\nordine di convergenza\n" + ordine(std, par["standardizzati"]).to_string(**fmt))
     print("\nerrore / stima teorica\n" + verifica_stime(std, par["standardizzati"]).to_string(**fmt))
 
+    print("\ncriterio dello step\n" + criterio_step(storie).to_string(**fmt))
+
     diff = bfgs_contro_cg(matrici, b, stelle)
     for dati, d in diff.groupby("dati"):
         oltre = d.k[d.differenza > 1e-8]
         print(f"\nE2.4 {dati}: CG e BFGS uguali entro 1e-8 fino a k = {oltre.min() - 1}")
 
     A, x_star = matrici["standardizzati"], stelle["standardizzati"]
+    lmax = tab.set_index("dati").lambda_max["standardizzati"]
+    print("\nE2.5 passo di BFGS\n" + passo_bfgs(A, b, x_star, lmax).to_string(**fmt))
     tab, adam_storie = prove_adam(A, b, x_star)
-    print("\nE2.5 ADAM\n" + tab.to_string(**fmt))
+    print("\nE2.6 ADAM\n" + tab.to_string(**fmt))
     _, h = adam(A, b, eta=1e-2, epochs=200, tol=0, x_star=x_star)
     figura_convergenza(std, np.array(h["err_H"]) / h["err_H"][0], par["standardizzati"])
     figura_bfgs_adam(diff, adam_storie)

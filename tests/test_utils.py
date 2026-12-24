@@ -6,7 +6,7 @@ import numpy as np
 
 from src.data import make_synthetic
 from src.iterative import richardson, steepest_descent
-from src.utils import exact_gradient, estimate_order, reference_solution
+from src.utils import exact_dot, exact_gradient, estimate_order, reference_solution
 
 RHO = 99 / 101          # (kappa - 1) / (kappa + 1) con kappa(H) = 100
 ALPHA_OPT = 2 / 1.01    # 2 / (lambda_max + lambda_min) con lambda in [0.01, 1]
@@ -81,6 +81,12 @@ def test_soluzione_di_riferimento_esatta():
     assert np.linalg.norm(x - x_esatta) < 1e-15 * np.linalg.norm(x_esatta)
     x_np = np.linalg.lstsq(A, b, rcond=None)[0]
     assert np.linalg.norm(x_np - x_esatta) > 1e-9 * np.linalg.norm(x_esatta)
+
+
+def test_prodotto_scalare_esatto():
+    # 1e20 + 1 - 1e20: sommando in ordine in doppia precisione il termine 1 si perde
+    a, b = np.array([1e10, 1.0, -1e10]), np.array([1e10, 1.0, 1e10])
+    assert exact_dot(a, b) == 1
 
 
 def test_gradiente_esatto():

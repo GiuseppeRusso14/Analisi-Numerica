@@ -23,6 +23,12 @@ def _two_sum(a, b):
     return s, (a - (s - z)) + (b - z)
 
 
+def exact_dot(a, b):
+    """Prodotto scalare a^T b con un solo arrotondamento finale."""
+    p, e = _two_prod(a, b)
+    return fsum(np.concatenate([p, e]).tolist())
+
+
 def exact_gradient(A, b, x):
     """A^T (b - A x) con residuo in precisione doppia e somme finali senza arrotondamento."""
     s, lo = np.array(b, dtype=float), np.zeros(len(b))
