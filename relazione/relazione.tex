@@ -378,6 +378,96 @@ In sintesi, per la sola predizione i tre metodi sono equivalenti finché il rang
 non sono quasi dipendenti. Se interessano i coefficienti conviene QR; se il rango può essere deficiente
 serve la SVD troncata.
 
+\subsection{Convergenza dei metodi iterativi}\label{sec:e2}
+Si risolve il modello M2 sullo stesso campione di 20\,000 configurazioni, con il target vero $b$,
+$x^{(0)}=0$ e $\mathrm{toll}=10^{-8}$. Si confrontano tre versioni della stessa matrice: dati grezzi,
+colonne divise per la loro norma e dati standardizzati. Un'iterazione dei metodi con gradiente completo
+costa $4mn$ flop, quanto un'epoca di ADAM, cioè un passaggio su tutte le righe.
+
+\paragraph{Autovalori e condizionamento.} La tabella~\ref{tab:autovalori} riporta le stime di
+$\lambda_{\max}$ e $\lambda_{\min}$. La maggiorazione di Gershgorin supera $\lambda_{\max}$ del 27--73\%;
+quella inferiore è sempre negativa e non dà informazioni su $\lambda_{\min}$. Normalizzare le colonne
+riduce $\kappa(H)$ di oltre sei ordini di grandezza; centrarle, come fa la standardizzazione, lo riduce
+di un ulteriore fattore 33.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e2_autovalori}
+\caption{Autovalori estremi di $H$ stimati con il metodo delle potenze e delle potenze inverse (it.:
+iterazioni) e maggiorazione di Gershgorin.}\label{tab:autovalori}
+\end{table}
+
+\paragraph{Confronto tra i metodi.} Sui dati standardizzati tutti i metodi con gradiente completo
+convergono (tabella~\ref{tab:metodi} e figura~\ref{fig:e2}). Il gradiente coniugato impiega 117 iterazioni
+contro le 9\,752 della steepest descent e le 17\,115 di Richardson, a parità di costo per iterazione: è
+l'effetto di $\sqrt{\kappa}$ al posto di $\kappa$. Sui dati grezzi, dopo 1000 iterazioni, l'errore dei metodi
+del gradiente è ancora pari a quello iniziale. Con $\kappa(H)\approx2\cdot10^{11}$ Richardson richiederebbe un
+numero di iterazioni dell'ordine di $10^{12}$. Per i metodi iterativi la standardizzazione è quindi
+indispensabile, mentre per quelli diretti aveva un effetto modesto (sezione~\ref{sec:e1}).
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e2_metodi}
+\caption{Iterazioni per ottenere $\norm{\nabla f}\le10^{-8}\norm{\nabla f(x^{(0)})}$, con gradiente ed errore
+relativi finali. Il simbolo $>$ indica che il metodo è stato fermato prima della
+convergenza.}\label{tab:metodi}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{e2_convergenza.png}
+\caption{Dati standardizzati: errore in norma dell'energia e stime teoriche. A sinistra CG e BFGS
+coincidono nelle prime iterazioni; per ADAM l'ascissa indica le epoche.}\label{fig:e2}
+\end{figure}
+
+\paragraph{Gradiente piccolo ed errore piccolo.} Da $\nabla f(x^{(k)})=He^{(k)}$ segue
+$\norm{e^{(k)}}\le\norm{\nabla f(x^{(k)})}/\lambda_{\min}$: le componenti dell'errore lungo gli autovalori
+piccoli quasi non compaiono nel gradiente. Sui dati grezzi BFGS soddisfa il criterio d'arresto con un errore
+ancora dell'1,6\%. Sui dati standardizzati Richardson con il passo di Gershgorin si arresta prima che con il
+passo ottimo, ma con un errore circa 600 volte più grande; per ridurre l'errore di un fattore $10^4$ gli
+servono 9\,320 iterazioni invece di 6\,336.
+
+\paragraph{Stime teoriche e ordine di convergenza.} Gli errori misurati restano sempre sotto le stime della
+sezione~\ref{sec:iterativi}. Per Richardson e steepest descent si trova $p=1$, con costante vicina a quella
+teorica (tabella~\ref{tab:ordine}). Nella steepest descent il fattore di riduzione alterna due valori, per
+effetto dello zig-zag, e l'ordine va stimato su due passi. Per CG e BFGS le stime di $p$ oscillano senza
+stabilizzarsi: in aritmetica esatta questi metodi terminano in al più $n$ passi, e un ordine asintotico non è
+definito.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e2_ordine}
+\caption{Ordine di convergenza e costante per iterazione, dati standardizzati. Per la steepest descent la
+costante teorica è una maggiorazione.}\label{tab:ordine}
+\end{table}
+
+\paragraph{BFGS e gradiente coniugato.} In aritmetica esatta le iterate coincidono. In doppia precisione, sui
+dati standardizzati, la differenza resta sotto $10^{-8}$ fino all'iterazione 17, poi cresce rapidamente
+(figura~\ref{fig:e2b}, a sinistra). Il gradiente coniugato perde infatti la coniugatezza delle direzioni, che
+è garantita solo dalla ricorrenza a due termini, mentre BFGS conserva nella matrice $H_k$ l'informazione di
+tutte le direzioni: gli bastano 62 iterazioni invece di 117. Il prezzo è una matrice $n\times n$ in memoria e
+una fattorizzazione per iterazione.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{e2_bfgs_adam.png}
+\caption{A sinistra, distanza tra le iterate di CG e BFGS. A destra, errore di ADAM sui dati
+standardizzati.}\label{fig:e2b}
+\end{figure}
+
+\paragraph{ADAM.} L'errore scende e poi oscilla attorno a un valore costante (tabella~\ref{tab:adam}), che si
+riduce diminuendo $\eta$ o aumentando la dimensione del mini-batch, al prezzo di un avvicinamento più lento.
+Su questo problema quadratico di dimensioni moderate il gradiente coniugato è nettamente preferibile. Resta
+da stabilire quale accuratezza serva davvero per l'auto-tuning.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e2_adam}
+\caption{ADAM sui dati standardizzati. Plateau: mediana dell'errore nelle ultime 100 epoche su 400; ultima
+colonna: prima epoca con errore minore del doppio del plateau.}\label{tab:adam}
+\end{table}
+
+\clearpage  % figure e tabelle prima della bibliografia
 % ======================================================================
 \begin{thebibliography}{99}\small
 \bibitem{uci} \emph{SGEMM GPU kernel performance}, UCI Machine Learning Repository, licenza CC BY 4.0,
@@ -408,6 +498,7 @@ Dalla cartella principale, dopo aver installato le dipendenze di \texttt{require
 \begin{verbatim}
 pytest tests/                               # verifica dei metodi
 python -m experiments.e1_condizionamento    # accuratezza e condizionamento
+python -m experiments.e2_convergenza        # convergenza degli iterativi
 python -m relazione.tabelle                 # tabelle di questa relazione
 \end{verbatim}
 Gli esperimenti salvano le tabelle in \texttt{results/} e i grafici in \texttt{figures/}.

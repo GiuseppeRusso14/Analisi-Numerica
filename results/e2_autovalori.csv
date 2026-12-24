@@ -1,0 +1,4 @@
+dati,lambda_max,it_potenze,lambda_min,it_potenze_inverse,gershgorin_inf,gershgorin_sup,kappa_H,rho_opt,rho_gersh,q_cg
+grezzi,5.52508e+12,9,26.892,9,-5.25398e+12,9.57411e+12,2.05454e+11,1,1,0.999996
+colonne a norma 1,62.3684,7,0.000911578,17,-76.9455,78.9455,68418.1,0.999971,0.999977,0.992383
+standardizzati,282026,30,135.313,226,-376569,416569,2084.25,0.999041,0.99935,0.957131

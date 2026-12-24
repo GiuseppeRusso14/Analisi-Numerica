@@ -1,0 +1,16 @@
+dati,metodo,iterazioni,convergenza,it_err_1e-2,it_err_1e-4,grad_rel,err_rel,err_H_rel
+grezzi,"Richardson, passo ottimo",1000,False,,,0.999588,0.999999,0.956346
+grezzi,"Richardson, Gershgorin",1000,False,,,0.00273273,1,0.314236
+grezzi,Steepest descent,1000,False,,,0.00279332,0.999999,0.29928
+grezzi,CG,1000,False,,,7.23792e-05,0.946229,0.0387143
+grezzi,BFGS,103,True,,,9.45686e-09,0.016331,0.00145257
+colonne a norma 1,"Richardson, passo ottimo",1000,False,,,0.970027,0.78243,0.907398
+colonne a norma 1,"Richardson, Gershgorin",1000,False,,,0.00099236,0.793356,0.057911
+colonne a norma 1,Steepest descent,1000,False,,,0.00126354,0.767917,0.0497868
+colonne a norma 1,CG,169,True,81,138,7.79448e-09,6.13364e-06,4.41485e-07
+colonne a norma 1,BFGS,83,True,50,74,9.96056e-09,9.27451e-06,6.60542e-07
+standardizzati,"Richardson, passo ottimo",17115,True,2153,6336,9.99205e-09,2.20382e-09,2.87286e-09
+standardizzati,"Richardson, Gershgorin",15530,True,3170,9320,9.9961e-09,1.40313e-06,1.2812e-07
+standardizzati,Steepest descent,9752,True,1952,5737,9.98433e-09,1.13245e-06,1.03358e-07
+standardizzati,CG,117,True,37,73,9.58845e-09,3.70881e-07,4.47313e-08
+standardizzati,BFGS,62,True,29,44,7.48204e-09,3.65984e-07,4.37039e-08

@@ -76,7 +76,43 @@ def e1():
            [[m, dec(d.a[m], 2), a, dec(d.b[m], 2), b] for m, (a, b) in teoria.items()])
 
 
+def intero(v):
+    return "--" if pd.isna(v) else f"${int(v):,}$".replace(",", r"\,")
+
+
+def e2():
+    d = pd.read_csv(ROOT / "results/e2_autovalori.csv")
+    scrivi("e2_autovalori", "lcccccc",
+           ["Dati", r"$\lambda_{\max}$", "it.", r"$\lambda_{\min}$", "it.",
+            r"Gershgorin$/\lambda_{\max}$", r"$\kappa(H)$"],
+           [[r.dati, sci(r.lambda_max), intero(r.it_potenze), sci(r.lambda_min),
+             intero(r.it_potenze_inverse), dec(r.gershgorin_sup / r.lambda_max, 2), sci(r.kappa_H)]
+            for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e2_metodi.csv")
+    righe = [[r.dati, r.metodo, intero(r.iterazioni) if r.convergenza else f"$>{r.iterazioni}$",
+              sci(r.grad_rel), sci(r.err_rel)] for r in d.itertuples()]
+    for i, r in enumerate(righe):
+        if i % 5:
+            r[0] = ""
+        elif i:
+            r[0] = r"\addlinespace " + r[0]
+    scrivi("e2_metodi", "llrcc", ["Dati", "Metodo", "Iterazioni",
+           r"$\|\nabla f\|/\|\nabla f(x^{(0)})\|$", r"$\|e\|/\|e^{(0)}\|$"], righe)
+
+    d = pd.read_csv(ROOT / "results/e2_ordine.csv").dropna()
+    scrivi("e2_ordine", "lccc", ["Metodo", "$p$ misurato", "$C$ misurata", "$C$ teorica"],
+           [[r.metodo, dec(r.p, 3), dec(r.C_per_passo, 5), dec(r.C_teorica, 5)] for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e2_adam.csv")
+    scrivi("e2_adam", "cccc", [r"$\eta$", "Mini-batch", r"Plateau di $\|e\|/\|e^{(0)}\|$",
+                               "Epoche per arrivarci"],
+           [[f"$10^{{{round(np.log10(r.eta))}}}$", str(r.batch), sci(r.plateau_err),
+             str(r.epoche_al_plateau)] for r in d.itertuples()])
+
+
 if __name__ == "__main__":
     dataset()
     e1()
+    e2()
     print("tabelle scritte in", OUT.relative_to(ROOT))
