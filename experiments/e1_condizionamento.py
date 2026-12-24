@@ -1,13 +1,14 @@
 """E1 - Accuratezza dei metodi diretti e condizionamento, sul problema SGEMM.
 
-Tre parti, tutte con matrici costruite dai dati reali (campione di 20.000 configurazioni):
+Quattro parti, tutte con matrici costruite dai dati reali (campione di 20.000 configurazioni):
   1. rango deficiente: M2 con KWG^2 e KWI^2, combinazioni lineari di altre colonne;
   2. modelli M1, M2, M3, grezzi e standardizzati: errore dei tre metodi e R^2 sul test;
-  3. quasi-dipendenza: le due colonne dipendenti si perturbano con rumore di ampiezza delta.
+  3. origine dell'errore di Cholesky: H e c calcolati con e senza arrotondamenti (M2 standard.);
+  4. quasi-dipendenza: le due colonne dipendenti si perturbano con rumore di ampiezza delta.
      Per delta -> 0 si torna al rango deficiente e kappa(A) cresce come 1/delta.
 
 Errore in avanti ||x^ - x*|| / ||x*||, con x* calcolata da reference_solution.
-Nella parte 3 x_ref e' fissata (i coefficienti di M2) e si confrontano due termini noti:
+Nella parte 4 x_ref e' fissata (i coefficienti di M2) e si confrontano due termini noti:
   (a) b = A x_ref          residuo nullo:  Cholesky ~ u kappa^2, QR e SVD ~ u kappa;
   (b) b = A x_ref + r      r = residuo vero del modello: anche QR e SVD ~ u kappa^2.
 
@@ -19,9 +20,9 @@ import numpy as np
 
 from experiments.common import plt, save_csv, save_figure
 from src.data import build_features, load_sgemm, standardize, target, train_test_split
-from src.direct import (CholeskyError, apply_qt, back_sub, householder_qr,
+from src.direct import (CholeskyError, apply_qt, back_sub, cholesky, forward_sub, householder_qr,
                         solve_normal_cholesky, solve_svd)
-from src.utils import reference_solution
+from src.utils import exact_dot, reference_solution
 
 U = np.finfo(float).eps / 2  # unità di arrotondamento
 M_SAMPLE = 20_000
@@ -92,8 +93,28 @@ def modelli_reali(P, b, P_test, b_test):
     return save_csv(rows, "e1_modelli")
 
 
+def origine_errore(P, b):
+    """Parte 3: Cholesky con H = A^T A e c = A^T b in doppia precisione oppure esatti."""
+    A, _, _ = standardize(build_features(P, 2)[0])
+    n = A.shape[1]
+    x_star, _ = reference_solution(A, b)
+    H, c = A.T @ A, A.T @ b
+    H_es = np.empty((n, n))
+    for i in range(n):
+        for j in range(i + 1):
+            H_es[i, j] = H_es[j, i] = exact_dot(A[:, i], A[:, j])
+    c_es = np.array([exact_dot(A[:, j], b) for j in range(n)])
+
+    rows = []
+    for nome_H, H_, nome_c, c_ in (("doppia", H, "doppia", c), ("doppia", H, "esatto", c_es),
+                                   ("esatta", H_es, "doppia", c), ("esatta", H_es, "esatto", c_es)):
+        L = cholesky(H_)
+        rows.append({"H": nome_H, "c": nome_c, "err_x": rel(back_sub(L.T, forward_sub(L, c_)), x_star)})
+    return save_csv(rows, "e1_origine_errore")
+
+
 def quasi_dipendenza(P, b, seed=0):
-    """Parte 3: M2 standardizzato, colonne KWG^2 e KWI^2 perturbate con delta * N(0, 1)."""
+    """Parte 4: M2 standardizzato, colonne KWG^2 e KWI^2 perturbate con delta * N(0, 1)."""
     A_full, names = build_features(P, 2, drop_dependent=False)
     A0, _, _ = standardize(A_full)
     dip = [names.index("KWG^2"), names.index("KWI^2")]
@@ -170,9 +191,10 @@ def main():
 
     print("E1.1 rango deficiente\n" + rango_deficiente(P[itr], b[itr]).to_string(**fmt))
     print("\nE1.2 modelli reali\n" + modelli_reali(P[itr], b[itr], P[ite], b[ite]).to_string(**fmt))
+    print("\nE1.3 origine dell'errore di Cholesky\n" + origine_errore(P[itr], b[itr]).to_string(**fmt))
     df = quasi_dipendenza(P[itr], b[itr])
     tab = df.pivot(index="kappa", columns=["scenario", "metodo"], values="err_x")
-    print("\nE1.3 quasi-dipendenza: errore su x\n" + tab.to_string(float_format=lambda v: f"{v:.1e}"))
+    print("\nE1.4 quasi-dipendenza: errore su x\n" + tab.to_string(float_format=lambda v: f"{v:.1e}"))
     tab = df[df.scenario == "a"].pivot(index="kappa", columns="metodo", values="err_predizioni")
     print("\nerrore sulle predizioni Ax, scenario (a)\n" + tab.to_string(float_format=lambda v: f"{v:.1e}"))
     print(f"\nultima correzione del riferimento, massimo: {df.corr_riferimento.max():.1e}")
