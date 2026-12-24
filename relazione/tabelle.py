@@ -163,6 +163,14 @@ def e4():
              perc(r.ottimo_trovato), perc(r.casuale_ottimo_trovato, 1), dec(r.minuti, 1) + " min",
              dec(r.casuale_minuti, 1) + " min"] for r in d.itertuples()])
 
+    d = pd.read_csv(ROOT / "results/e4_parametri.csv")
+    righe = []
+    for nome in ("MWG", "NWG"):
+        g = d[d.parametro == nome].sort_values("valore")
+        righe.append([nome, "tempo medio (ms)"] + [dec(v, 0) for v in g.tempo_medio])
+        righe.append(["", "tra le 100 più veloci"] + [str(v) for v in g.tra_le_migliori])
+    scrivi("e4_parametri", "llrrrr", ["Parametro", "", "16", "32", "64", "128"], righe)
+
     d = pd.read_csv(ROOT / "results/e4_cicli_cg.csv")
     scrivi("e4_cicli_cg", "lcccc", ["Metodo", "1° quartile", "Mediana", "3° quartile", "Ottimo trovato"],
            [[r.metodo, dec(r.q25, 2), dec(r.mediana, 2), dec(r.q75, 2), perc(r.ottimo_trovato)]

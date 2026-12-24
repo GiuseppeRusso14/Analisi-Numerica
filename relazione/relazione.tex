@@ -258,8 +258,8 @@ Ordinati gli autovalori $\lambda_1>\lambda_2\ge\dots\ge\lambda_n$, la direzione 
 $(\lambda_2/\lambda_1)^k$ nel metodo delle potenze e come $(\lambda_n/\lambda_{n-1})^k$ in quello delle potenze
 inverse: il numero di iterazioni dipende dalla separazione degli autovalori, non da $n$.
 Il quoziente di Rayleigh approssima $\lambda_{\max}$ per difetto, perciò $2/\nu$ può cadere sul bordo
-dell'intervallo di convergenza; il passo $2/\max_i(h_{ii}+R_i)$ è invece sempre ammissibile, ma più
-piccolo.
+dell'intervallo di convergenza; il passo $2/\max_i(h_{ii}+R_i)$ è invece ammissibile ogni volta che la maggiorazione di
+Gershgorin è stretta, come accade nei nostri dati, ma è più piccolo.
 
 \subsection{Steepest descent}
 La direzione è $p^{(k)}=r^{(k)}=-\nabla f(x^{(k)})$, con il passo esatto~\eqref{eq:passo}:
@@ -456,8 +456,10 @@ convergono (tabella~\ref{tab:metodi} e figura~\ref{fig:e2}). Il gradiente coniug
 contro le 9\,752 della steepest descent e le 17\,115 di Richardson, a parità di costo per iterazione: è
 l'effetto di $\sqrt{\kappa}$ al posto di $\kappa$. Sui dati grezzi, dopo 1000 iterazioni, l'errore dei metodi
 del gradiente è ancora pari a quello iniziale. Con $\kappa(H)\approx2\cdot10^{11}$ Richardson richiederebbe un
-numero di iterazioni dell'ordine di $10^{12}$. Per i metodi iterativi la standardizzazione è quindi
-indispensabile, mentre per quelli diretti aveva un effetto modesto (sezione~\ref{sec:e1}).
+numero di iterazioni dell'ordine di $10^{12}$. Per i metodi iterativi è quindi indispensabile riscalare le colonne. A CG e
+BFGS basta questo; per i metodi del gradiente, il cui numero di iterazioni cresce come $\kappa(H)$, conta anche
+l'ulteriore fattore 33 dovuto alla centratura. Per i metodi diretti, invece, la standardizzazione aveva un effetto modesto
+(sezione~\ref{sec:e1}).
 
 \begin{table}[ht]
 \centering\small
@@ -583,7 +585,8 @@ la velocità in flop al secondo del prodotto matrice-vettore è molto minore (ta
 di $A$ letto dalla memoria si usa una sola volta.
 Per questo problema i metodi diretti sono quindi preferibili: con tolleranza $10^{-8}$ (tabella~\ref{tab:tempi})
 CG richiede circa 30 volte il tempo di Cholesky, e i metodi del gradiente migliaia di volte. La soglia però cresce
-con $n$: i metodi iterativi diventano competitivi quando $n$ è molto grande e il problema è ben condizionato,
+con $n$: nelle misure della figura~\ref{fig:e3} un Cholesky equivale a circa 1 iterazione di CG per $n=15$ e a più di 5
+per $n=478$. I metodi iterativi diventano competitivi quando $n$ è molto grande e il problema è ben condizionato,
 oppure quando $A$ è sparsa e formare $H$ non conviene.
 
 \begin{table}[ht]
@@ -601,6 +604,21 @@ l'ottimo, 13{,}3 ms. Le configurazioni entro il 10\% dall'ottimo sono solo 5. Il
 \textbf{ricerca casuale} a parità di benchmark, di cui si calcola la distribuzione esatta: se $B$ configurazioni
 sono estratte senza ripetizione da $N$, la migliore ha rango maggiore di $r$ con probabilità
 $\binom{N-r}{B}/\binom NB$.
+
+\paragraph{Quali configurazioni sono veloci.} L'ottimo si ha con MWG = NWG = 128, KWG = 16, MDIMC = 16,
+NDIMC = MDIMA = NDIMB = 32, KWI = 8, VWM = 2, VWN = 4, STRM = 1, STRN = 0, SA = SB = 1. Guardando un parametro alla volta
+non lo si troverebbe (tabella~\ref{tab:parametri2}): in media MWG = 128 e NWG = 128 sono i valori \emph{peggiori}, eppure
+tutte le 100 configurazioni più veloci hanno MWG e NWG pari a 64 o 128, e tutte copiano i blocchi in memoria locale
+(SA = SB = 1). L'effetto di un parametro dipende quindi dagli altri, e un modello senza interazioni sbaglia direzione:
+addestrati entrambi sull'1\% delle configurazioni, le 100 proposte di M1 hanno un tempo mediano pari a 6{,}3 volte l'ottimo,
+peggiore di quello di una configurazione tipica (5{,}2), contro 2{,}1 per M2.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e4_parametri}
+\caption{Media geometrica dei tempi e presenze tra le 100 configurazioni più veloci, per valore di MWG e
+NWG.}\label{tab:parametri2}
+\end{table}
 
 \paragraph{In un colpo solo.} Si addestra M2 su una frazione casuale delle configurazioni e si misurano le 100 con
 tempo previsto minore. La tabella~\ref{tab:colpo} mostra che questa strategia \emph{non} offre un vantaggio
