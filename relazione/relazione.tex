@@ -30,6 +30,14 @@ metodi diretti e iterativi per i minimi quadrati a confronto}
 
 \begin{document}
 \maketitle
+\begin{abstract}
+\noindent Un kernel GPU ha molti parametri di configurazione, e trovare i più veloci misurando tutte le combinazioni è
+costoso. Si costruisce un modello di prestazioni ai minimi quadrati su un dataset reale di 241\,600 configurazioni del
+prodotto di matrici, e si confrontano i metodi per calcolarlo: Cholesky sulle equazioni normali, QR di Householder e SVD
+tra i diretti; Richardson, steepest descent, gradiente coniugato, BFGS e ADAM tra gli iterativi. Si misurano l'accuratezza al
+variare del condizionamento, la velocità di convergenza e il costo. Infine si usa il modello per l'auto-tuning:
+riaddestrandolo a cicli, con lo 0{,}41\% dei benchmark si trova la configurazione ottima in 16 prove su 30.
+\end{abstract}
 \tableofcontents
 
 % ======================================================================
@@ -55,7 +63,8 @@ cui si può risolvere questo problema ai minimi quadrati, e risponde a quattro d
   \item quanti benchmark si risparmiano nell'auto-tuning, e con quale accuratezza numerica
         (sezione~\ref{sec:e4}).
 \end{enumerate}
-Le sezioni~\ref{sec:formulazione}--\ref{sec:iterativi} presentano la formulazione e i metodi.
+Le sezioni~\ref{sec:formulazione}--\ref{sec:iterativi} presentano la formulazione e i metodi, le
+sezioni~\ref{sec:discussione} e~\ref{sec:conclusioni} la discussione e le conclusioni.
 
 \subsection{Il dataset}
 Si usa il dataset pubblico \emph{SGEMM GPU kernel performance}~\cite{uci,cltune,sobol}: i tempi di
@@ -680,7 +689,87 @@ metodo iterativo fino a $10^{-8}$ non migliora il risultato dell'applicazione.
 iterazioni: rapporto con l'ottimo su 30 prove.}\label{tab:cicligc}
 \end{table}
 
-\clearpage  % figure e tabelle prima della bibliografia
+% ======================================================================
+\section{Discussione}\label{sec:discussione}
+
+\subsection{Quale metodo scegliere}
+Nessun metodo è il migliore in assoluto: la scelta dipende dal condizionamento, dalle dimensioni e dall'accuratezza
+richiesta. La tabella~\ref{tab:scelta} riassume le indicazioni degli esperimenti.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+Metodo & Quando conviene & Limiti osservati \\
+\midrule
+Cholesky & $n$ moderato, colonne non quasi dipendenti: è il più veloce & errore proporzionale a $\kappa(A)^2$; fallisce con
+rango deficiente \\
+QR & servono coefficienti accurati & con rango deficiente dà coefficienti enormi senza segnalarlo \\
+SVD troncata & rango incerto, campioni piccoli & più flop degli altri metodi diretti \\
+Gradiente coniugato & $n$ molto grande o $A$ sparsa, accuratezza moderata & richiede colonne ben scalate \\
+BFGS & $n$ moderato; si estende a funzioni non quadratiche & matrice $n\times n$ in memoria; passo da scegliere con cura \\
+Richardson, steepest descent & utili come riferimento teorico & iterazioni proporzionali a $\kappa(H)$ \\
+ADAM & dati molto numerosi, modelli non quadratici & con $\eta$ costante si ferma a un errore dello 0{,}3--1{,}4\% \\
+\bottomrule
+\end{tabularx}
+\caption{Scelta del metodo. Le indicazioni su matrici sparse, $n$ molto grande e funzioni non quadratiche derivano
+dalla teoria e non sono state verificate in questo lavoro.}\label{tab:scelta}
+\end{table}
+
+Per il modello di prestazioni qui considerato, con $n=114$ e matrice densa, i metodi diretti sono la scelta naturale:
+Cholesky se la matrice ha sicuramente rango pieno, la SVD troncata nei cicli di auto-tuning, dove i campioni sono piccoli e
+il suo costo è trascurabile rispetto a quello dei benchmark.
+
+\subsection{Il condizionamento ha effetti diversi sui diversi metodi}
+Il numero $\kappa(A)$ da solo non basta a prevedere le difficoltà. Sui dati grezzi è molto grande soprattutto per le diverse
+scale delle colonne. L'errore di Cholesky ne risente poco, mentre i metodi del gradiente restano fermi. Quando invece due
+colonne sono quasi dipendenti, riscalare non serve e Cholesky perde cifre fino a fallire. Prima di scegliere un metodo conviene
+quindi chiedersi da dove viene il cattivo condizionamento: se dalla scala, basta un trattamento preliminare dei dati; se
+dalla dipendenza tra le colonne, occorre eliminarle o usare la SVD troncata.
+
+\subsection{Errore numerico ed errore del modello}
+Per l'auto-tuning l'errore dominante è quello del modello. I tre metodi diretti danno lo stesso $R^2$, e 50 iterazioni di CG
+producono risultati indistinguibili da quelli della soluzione esatta. Raggiunta un'accuratezza sufficiente, ridurre ancora
+l'errore sui coefficienti non migliora la scelta delle configurazioni. La migliorano invece le interazioni incluse nel
+modello e, soprattutto, i dati con cui lo si addestra: lo stesso modello, risolto con lo stesso metodo, non dà un vantaggio
+sostanziale sulla ricerca casuale se addestrato una volta sola, e trova spesso l'ottimo se riaddestrato a cicli.
+
+\subsection{Limiti}
+\begin{itemize}
+  \item I dati riguardano un solo kernel e una sola GPU: i risultati della sezione~\ref{sec:e4} non si estendono
+        automaticamente ad altri casi.
+  \item Le frequenze con cui si trova l'ottimo sono stimate su 30 prove, e i parametri della procedura a cicli sono stati
+        fissati dopo prove preliminari sullo stesso dataset.
+  \item Il tempo dei benchmark non comprende la compilazione dei kernel, e l'ottimo è noto solo perché il dataset è
+        completo: in un caso reale servirebbe un criterio per decidere quando fermarsi.
+  \item Le pendenze dell'errore sono state misurate rendendo artificialmente quasi dipendenti due colonne reali, perché
+        i dati originali non offrono una variazione graduale del condizionamento.
+  \item I tempi della sezione~\ref{sec:e3} dipendono dal computer e dalle librerie, e la nostra QR risente del ciclo Python.
+\end{itemize}
+
+% ======================================================================
+\section{Conclusioni}\label{sec:conclusioni}
+Le risposte alle quattro domande dell'introduzione sono le seguenti.
+\begin{enumerate}
+  \item \textbf{Accuratezza.} L'errore delle equazioni normali cresce come $\kappa(A)^2$. Quello di QR e SVD cresce come
+        $\kappa(A)$ con residuo nullo e come $\kappa(A)^2$ con il residuo del modello, ma resta molto più piccolo. La perdita di
+        accuratezza di Cholesky avviene nel formare $A^\top A$. Con rango deficiente solo la SVD troncata dà una soluzione
+        utilizzabile.
+  \item \textbf{Convergenza.} Sui dati standardizzati il gradiente coniugato converge in 117 iterazioni e BFGS in 62, contro
+        le 9\,752 della steepest descent. Sui dati grezzi i metodi del gradiente sono praticamente fermi.
+  \item \textbf{Costo.} Per questo problema il metodo più veloce è Cholesky. Il numero di flop non basta a prevedere i
+        tempi, che dipendono anche dal tipo di operazioni.
+  \item \textbf{Applicazione.} Con il modello riaddestrato a cicli e 1000 benchmark, lo 0{,}41\% dello spazio, si trova la
+        configurazione ottima in 16 prove su 30. La ricerca casuale, con gli stessi benchmark, si ferma in mediana a 1{,}26
+        volte l'ottimo.
+\end{enumerate}
+Il risultato più utile per l'applicazione è che, una volta scelto un metodo numerico adeguato al condizionamento, conta di
+più quali dati si raccolgono che con quante cifre si risolve il sistema.
+
+Tra gli sviluppi possibili: ripetere la prova su altri kernel e altre GPU; definire un criterio d'arresto per la procedura a
+cicli; confrontare M2 con modelli non lineari, per i quali la forma chiusa non esiste e metodi come BFGS e ADAM
+sono la scelta naturale.
+
 % ======================================================================
 \begin{thebibliography}{99}\small
 \bibitem{uci} \emph{SGEMM GPU kernel performance}, UCI Machine Learning Repository, licenza CC BY 4.0,
