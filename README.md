@@ -51,6 +51,7 @@ tests/         test automatici (pytest)
 figures/       grafici generati
 results/       tabelle (CSV) generate
 relazione/     relazione tecnica (LaTeX + PDF)
+presentazione/ slide (LaTeX Beamer + PDF); figure: python -m presentazione.figure
 ```
 
 ## Installazione

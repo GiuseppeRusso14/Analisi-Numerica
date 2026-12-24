@@ -1,0 +1,458 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\definecolor{accento}{RGB}{31,78,121}
+\definecolor{grigio}{RGB}{102,102,102}
+\usecolortheme[named=accento]{structure}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\small\raisebox{0.15ex}{\textbullet}}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{0.35cm}\insertframetitle\par}
+\setbeamertemplate{footline}{\hfill\color{grigio}\scriptsize\insertframenumber\hspace{0.4cm}\vspace{0.25cm}}
+\setbeamersize{text margin left=0.9cm,text margin right=0.9cm}
+\graphicspath{{figure/}}
+\newcommand{\tab}[1]{\input{../relazione/tabelle/#1}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\forte}[1]{\textcolor{accento}{\textbf{#1}}}
+\newcommand{\nota}[1]{{\footnotesize\color{grigio}#1}}
+
+\title{Modelli di prestazioni per l'auto-tuning di kernel GPU}
+\subtitle{Metodi diretti e iterativi per i minimi quadrati a confronto}
+\author{Giuseppe Russo}
+\institute{Numerical Methods for Scientific Computing -- prof.\ S.\ Boscarino\\
+LM-18 Informatica, Università di Catania}
+\date{A.A.\ 2026/2027}
+
+\begin{document}
+
+\begin{frame}[plain]
+\titlepage
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{Scegliere male la configurazione di un kernel GPU costa caro}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+Un kernel GPU ha molti parametri: dimensione dei blocchi, workgroup, vettori, memoria locale.
+
+\medskip
+\forte{Dataset SGEMM} (UCI, dati reali)
+\begin{itemize}
+  \item prodotto di matrici $2048\times2048$, GPU GTX~680
+  \item 14 parametri, 241\,600 configurazioni valide
+  \item 4 misure di tempo per ognuna
+\end{itemize}
+
+\medskip
+Misurarle tutte (\emph{auto-tuning esaustivo}) richiede \forte{58 ore} di sola esecuzione.
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tabular}{lr}
+\toprule
+Tempo & ms \\
+\midrule
+migliore & 13,3 \\
+mediano & 69,8 \\
+peggiore & 3342 \\
+\bottomrule
+\end{tabular}
+
+\bigskip
+La migliore è \forte{5 volte} più veloce di quella mediana e \forte{250 volte} più veloce della peggiore.
+\end{column}
+\end{columns}
+
+\bigskip
+\centering
+\emph{Si può trovare l'ottimo misurando solo una piccola parte delle configurazioni?}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{Il modello di prestazioni è un problema ai minimi quadrati}
+\[
+  \min_{x\in\mathbb{R}^n} f(x)=\tfrac12\norm{Ax-b}_2^2,\qquad b=\log(\text{tempo})
+\]
+\begin{itemize}
+  \item una riga di $A$ per configurazione, una colonna per \emph{feature}
+  \item \forte{M1}: i 14 parametri ($n=15$)
+  \item \forte{M2}: anche prodotti a coppie e quadrati ($n=114$), il modello principale
+  \item \forte{M3}: anche i prodotti di tre parametri ($n=478$)
+\end{itemize}
+
+\medskip
+\forte{Un rango deficiente reale.} KWG e KWI assumono due soli valori $\alpha,\beta$, quindi
+\[
+  (t-\alpha)(t-\beta)=0\;\Rightarrow\; t^2=(\alpha+\beta)\,t-\alpha\beta :
+\]
+i loro quadrati sono combinazioni lineari di colonne già presenti.
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{Lo stesso problema, visto da due lati}
+\[
+  \nabla f(x)=A^\top(Ax-b)=0\quad\Longleftrightarrow\quad Hx=c,\qquad H=A^\top A,\; c=A^\top b
+\]
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\forte{Metodi diretti}: si risolve il sistema
+\begin{itemize}
+  \item equazioni normali e Cholesky
+  \item QR di Householder
+  \item SVD troncata
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\forte{Metodi iterativi}: si scende lungo $f$
+\begin{itemize}
+  \item Richardson, steepest descent
+  \item gradiente coniugato (CG)
+  \item quasi-Newton BFGS, ADAM
+\end{itemize}
+\end{column}
+\end{columns}
+
+\bigskip
+$f$ è quadratica: Newton applicato a $\nabla f(x)=0$ arriva alla soluzione in \textbf{un passo}.
+
+\bigskip
+\nota{Tutti implementati a mano in Python, tranne la fattorizzazione SVD (LAPACK).}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{Formare $A^\top A$ eleva al quadrato il condizionamento}
+\[
+  \kappa(A)=\frac{\sigma_{\max}}{\sigma_{\min}},\qquad \kappa(H)=\kappa(A)^2
+\]
+Errore relativo sui coefficienti ($u\approx1{,}1\cdot10^{-16}$, $\theta$ angolo tra $b$ e $\operatorname{range}(A)$):
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Cholesky & $\lesssim\gamma\,u\,\kappa(A)^2$ \\
+QR e SVD & $\lesssim\gamma\,u\,\bigl(\kappa(A)+\kappa(A)^2\tan\theta\bigr)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+  \item residuo piccolo: QR e SVD perdono molte meno cifre
+  \item residuo grande: è il problema stesso a essere sensibile, per tutti
+\end{itemize}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E1. Le pendenze misurate sono quelle della teoria}
+\centering
+\includegraphics[width=0.79\textwidth]{pendenze.png}
+
+{\small
+\begin{tabular}{lccc}
+\toprule
+Pendenza misurata (teorica) & Cholesky & QR & SVD \\
+\midrule
+residuo nullo & 2,01 (2) & 0,99 (1) & 0,90 (1) \\
+residuo vero & 2,02 (2) & 1,97 (2) & 2,00 (2) \\
+\bottomrule
+\end{tabular}}
+
+\smallskip
+\nota{Colonne KWG$^2$ e KWI$^2$ rese quasi dipendenti aggiungendo rumore di ampiezza decrescente.}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E1. Conta da dove viene il cattivo condizionamento}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\forte{Dalla scala delle colonne}
+
+\smallskip
+M3 sui dati grezzi: $\kappa(A)=3{,}7\cdot10^7$, ma Cholesky sbaglia solo di $1{,}1\cdot10^{-10}$.
+
+\smallskip
+Con le colonne normalizzate $\kappa$ è $2\cdot10^3$, ed è questo che conta per Cholesky.
+\end{column}
+\begin{column}{0.46\textwidth}
+\forte{Dalla dipendenza tra colonne}
+
+\smallskip
+M2 con KWG$^2$ e KWI$^2$: rango 114 su 116.
+\begin{itemize}
+  \item Cholesky \textbf{fallisce}
+  \item QR dà $\norm{\hat x}\approx10^{12}$ senza avvisare
+  \item la SVD troncata funziona
+\end{itemize}
+\end{column}
+\end{columns}
+
+\bigskip
+\centering
+Riscalare risolve il primo caso, non il secondo.
+
+\bigskip
+\nota{Per la predizione, a rango pieno, i tre metodi danno lo stesso $R^2$ (0,813 per M2).}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{I metodi iterativi si distinguono per direzione e passo}
+\[
+  x^{(k+1)}=x^{(k)}+\alpha_kp^{(k)},\qquad
+  \text{passo esatto: }\alpha_k=\frac{(p^{(k)})^\top r^{(k)}}{(p^{(k)})^\top Hp^{(k)}},\qquad r^{(k)}=-\nabla f(x^{(k)})
+\]
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+Metodo & Direzione $p^{(k)}$ & Passo & Riduzione dell'errore, $\kappa=\kappa(H)$ \\
+\midrule
+Richardson & $r^{(k)}$ & fisso, $\frac{2}{\lambda_{\max}+\lambda_{\min}}$ & $\frac{\kappa-1}{\kappa+1}$ \\[3pt]
+Steepest descent & $r^{(k)}$ & esatto & $\frac{\kappa-1}{\kappa+1}$ \\[3pt]
+CG & $H$-coniugata & esatto & $\frac{\sqrt\kappa-1}{\sqrt\kappa+1}$, al più $n$ passi \\[3pt]
+BFGS & $H_kp^{(k)}=r^{(k)}$ & esatto & come CG, in aritmetica esatta \\
+\bottomrule
+\end{tabular}
+\end{center}
+\nota{$\lambda_{\max}$ e $\lambda_{\min}$ da potenze e potenze inverse, oppure maggiorazione di Gershgorin. $H$ non si forma:
+$Hp=A^\top(Ap)$.}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E2. CG converge in 117 iterazioni, la steepest descent in 9752}
+\begin{columns}[c]
+\begin{column}{0.62\textwidth}
+\includegraphics[width=\textwidth]{convergenza.png}
+\end{column}
+\begin{column}{0.34\textwidth}
+\small
+\begin{tabular}{lr}
+\toprule
+Metodo & Iterazioni \\
+\midrule
+Richardson & 17\,115 \\
+Steepest descent & 9\,752 \\
+CG & 117 \\
+BFGS & 62 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+Ordine misurato per Richardson: $p=1$, con $C=0{,}99902$ (teoria $0{,}99904$).
+
+\medskip
+ADAM si ferma su un plateau: con i mini-batch il gradiente non si annulla in $x^*$.
+\end{column}
+\end{columns}
+
+\smallskip
+\nota{M2 standardizzato, 20\,000 configurazioni, arresto a $\norm{\nabla f}\le10^{-8}\norm{\nabla f(x^{(0)})}$.}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E2. Senza trattare i dati, i metodi del gradiente restano fermi}
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+Dati & $\kappa(H)$ & Steepest descent & CG & BFGS \\
+\midrule
+grezzi & $2{,}1\cdot10^{11}$ & $>1000$ & $>1000$ & 103 \\
+colonne a norma 1 & $6{,}8\cdot10^{4}$ & $>1000$ & 169 & 83 \\
+standardizzati & $2{,}1\cdot10^{3}$ & 9\,752 & 117 & 62 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\medskip
+\forte{Gradiente piccolo non vuol dire errore piccolo:}
+\[
+  \norm{e^{(k)}}\le\frac{\norm{\nabla f(x^{(k)})}}{\lambda_{\min}}
+\]
+Sui dati grezzi BFGS soddisfa il criterio d'arresto con un errore ancora dell'\forte{1,6\%}.
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E2. BFGS e gradiente coniugato: uguali in teoria, non in macchina}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+Su una quadratica, con $H_0=I$ e passo esatto, le iterate coincidono.
+
+\medskip
+\forte{In doppia precisione} coincidono entro $10^{-8}$ fino alla 17ª iterazione. Poi CG perde la coniugatezza, mentre
+BFGS conserva l'informazione in $H_k$.
+\end{column}
+\begin{column}{0.47\textwidth}
+\forte{Il passo conta.} Con $H_k$ al posto di $H$ nel denominatore si ha sempre $\alpha_k=1$, perché $H_kp^{(k)}=r^{(k)}$.
+
+\medskip
+\centering\small
+\tab{e2_passo_bfgs}
+\end{column}
+\end{columns}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E3. Su questo problema il metodo più veloce è Cholesky}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\small\centering
+\begin{tabular}{lrr}
+\toprule
+Metodo & Tempo & Tempo / Cholesky \\
+\midrule
+Cholesky & 1,9 ms & 1 \\
+SVD & 42 ms & 22 \\
+CG & 58 ms & 30 \\
+BFGS & 65 ms & 34 \\
+QR (nostra) & 0,20 s & 103 \\
+Steepest descent & 5,4 s & 2\,787 \\
+Richardson & 8,7 s & 4\,486 \\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{itemize}
+  \item I flop non bastano: Cholesky ne fa metà di QR, ma sfrutta molto meglio il processore
+  \item CG conviene in flop se bastano meno di $n/4\approx28$ iterazioni, in tempo circa 2
+  \item La soglia cresce con $n$: gli iterativi servono per $n$ molto grande o $A$ sparsa
+\end{itemize}
+\end{column}
+\end{columns}
+
+\medskip
+\nota{$m=20\,000$, $n=114$, Apple M3. Iterativi fino a tolleranza $10^{-8}$.}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E4. Guardare un parametro alla volta porta fuori strada}
+\begin{center}
+\tab{e4_parametri}
+\end{center}
+\begin{itemize}
+  \item In media 128 è il valore \forte{peggiore}, ma le 100 configurazioni più veloci hanno tutte 64 o 128
+  \item Senza interazioni (M1) le 100 configurazioni proposte sono in mediana a \forte{6,3} volte l'ottimo, peggio di una
+        configurazione tipica (5,2)
+  \item Con le interazioni (M2) si scende a \forte{2,1}
+\end{itemize}
+
+\medskip
+Le interazioni servono, anche se peggiorano il condizionamento.
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E4. Riaddestrando a cicli, 1000 benchmark su 241\,600 bastano spesso}
+\begin{columns}[c]
+\begin{column}{0.57\textwidth}
+\includegraphics[width=\textwidth]{autotuning.png}
+\end{column}
+\begin{column}{0.4\textwidth}
+\small
+\forte{Una volta sola}: a parità di benchmark, il modello non batte in modo sostanziale la ricerca casuale.
+
+\medskip
+\forte{A cicli}: 250 misure casuali, poi 50 alla volta scelte dal modello.
+
+\medskip
+Con 1000 benchmark (0,41\%):
+\begin{itemize}
+  \item ottimo in \forte{16 prove su 30}
+  \item a caso: 1,26 volte l'ottimo
+  \item meno di 5 minuti, non 58 ore
+\end{itemize}
+\end{column}
+\end{columns}
+
+\smallskip
+\nota{Linee: mediane; fasce: quartili. Tempi di sola esecuzione, compilazione esclusa.}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{E4. Oltre 20--50 iterazioni di CG il risultato non migliora}
+\begin{center}
+\tab{e4_cicli_cg}
+\end{center}
+\nota{Tuning a cicli con 1000 benchmark: rapporto con l'ottimo su 30 prove.}
+
+\medskip
+\begin{itemize}
+  \item Per scegliere le configurazioni conta l'\forte{ordinamento} previsto, non il valore esatto dei coefficienti
+  \item L'errore del modello è molto più grande di quello numerico
+\end{itemize}
+\end{frame}
+
+% --------------------------------------------------------------------
+\begin{frame}{Conclusioni}
+\begin{enumerate}
+  \item \forte{Accuratezza}: Cholesky perde cifre come $\kappa(A)^2$; con rango deficiente serve la SVD troncata
+  \item \forte{Convergenza}: decide $\kappa(H)$; CG e BFGS sono molto più rapidi dei metodi del gradiente
+  \item \forte{Costo}: su una matrice densa con 114 colonne vince Cholesky
+  \item \forte{Applicazione}: con lo 0,41\% dei benchmark si trova l'ottimo in 16 prove su 30
+\end{enumerate}
+
+\bigskip
+\begin{center}
+Scelto un metodo adeguato al condizionamento, conta di più\\
+\forte{quali dati si raccolgono} che con quante cifre si risolve il sistema.
+\end{center}
+
+\bigskip
+\nota{Limiti: un solo kernel e una sola GPU; 30 prove; parametri dei cicli fissati dopo prove preliminari.}
+\end{frame}
+
+\begin{frame}[plain]
+\centering
+{\Large\bfseries\color{accento} Grazie per l'attenzione}
+
+\bigskip
+\nota{Codice, dati e relazione: \texttt{github.com/GiuseppeRusso14/Analisi-Numerica}}
+\end{frame}
+
+% ==================== riserva ====================
+\begin{frame}{Riserva. L'errore di Cholesky nasce formando $A^\top A$}
+\begin{center}
+\tab{e1_origine}
+\end{center}
+M2 standardizzato. Con colonne a media nulla ogni elemento di $H$ è una somma di 20\,000 termini di segno diverso, che in
+parte si cancellano. La fattorizzazione di Cholesky in sé è stabile.
+\end{frame}
+
+\begin{frame}{Riserva. Autovalori estremi di $H$ e passo di Richardson}
+\begin{center}\small
+\tab{e2_autovalori}
+\end{center}
+\begin{itemize}
+  \item Convergenza per $0<\alpha<2/\lambda_{\max}$; passo ottimo $2/(\lambda_{\max}+\lambda_{\min})$
+  \item Gershgorin: $\lambda_{\max}\le\max_i\bigl(h_{ii}+\sum_{j\ne i}|h_{ij}|\bigr)$, passo ammissibile ma più piccolo: 9\,320 iterazioni
+        invece di 6\,336 per ridurre l'errore di $10^4$
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Riserva. ADAM con passo costante si ferma in un intorno di $x^*$}
+\begin{center}
+\tab{e2_adam}
+\end{center}
+In $x^*$ si annulla il gradiente completo, non quello del singolo mini-batch. Il plateau si abbassa riducendo $\eta$ o
+aumentando il mini-batch, ma l'avvicinamento è più lento. Con residuo nullo il plateau scompare.
+\end{frame}
+
+\begin{frame}{Riserva. Flop e velocità effettiva sul training completo}
+\begin{center}\small
+\tab{e3_velocita}
+\end{center}
+$A^\top A$ riusa più volte i dati in cache; il prodotto $Ap$ usa ogni elemento una volta sola. La nostra QR risente anche del
+ciclo Python.
+\end{frame}
+
+\begin{frame}{Riserva. Usato una volta sola, il modello non basta}
+\begin{center}\footnotesize\setlength{\tabcolsep}{4.5pt}
+\tab{e4_colpo_solo}
+\end{center}
+\nota{Rapporto tra miglior tempo trovato e ottimo, mediane su 10 campioni. ``Con il modello'' comprende le misure di
+training.}
+
+\medskip
+L'$R^2$ si ferma a circa 0,81: il modello descrive l'andamento generale, ma non distingue tra loro le configurazioni migliori.
+\end{frame}
+
+\end{document}
