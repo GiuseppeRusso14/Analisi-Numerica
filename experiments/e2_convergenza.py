@@ -86,8 +86,8 @@ def riga(dati, metodo, h):
 def ordine(storie, par):
     """p dalla mediana dell'ultimo quarto delle stime; steepest descent misurata su due passi.
 
-    Dove p = 1 la costante e' il rapporto e_{k+1} / e_k: usare p stimato (0.99999) in e_k^p
-    sposterebbe C alla quarta cifra, perche' e_k e' circa 1e-8.
+    Dove p = 1 la costante è il rapporto e_{k+1} / e_k: usare p stimato (0.99999) in e_k^p
+    sposterebbe C alla quarta cifra, perché e_k è circa 1e-8.
     """
     kappa = par["kappa"]
     rho = (kappa - 1) / (kappa + 1)

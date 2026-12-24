@@ -8,7 +8,7 @@ Quattro parti, tutte con matrici costruite dai dati reali (campione di 20.000 co
      Per delta -> 0 si torna al rango deficiente e kappa(A) cresce come 1/delta.
 
 Errore in avanti ||x^ - x*|| / ||x*||, con x* calcolata da reference_solution.
-Nella parte 4 x_ref e' fissata (i coefficienti di M2) e si confrontano due termini noti:
+Nella parte 4 x_ref è fissata (i coefficienti di M2) e si confrontano due termini noti:
   (a) b = A x_ref          residuo nullo:  Cholesky ~ u kappa^2, QR e SVD ~ u kappa;
   (b) b = A x_ref + r      r = residuo vero del modello: anche QR e SVD ~ u kappa^2.
 
@@ -71,7 +71,7 @@ def rango_deficiente(P, b):
 
 
 def modelli_reali(P, b, P_test, b_test):
-    """Parte 2: b vero. kappa_col e' il condizionamento dopo aver scalato le colonne a norma 1."""
+    """Parte 2: b vero. kappa_col è il condizionamento dopo aver scalato le colonne a norma 1."""
     rows = []
     for degree in (1, 2, 3):
         A_raw, _ = build_features(P, degree)
@@ -148,8 +148,8 @@ def quasi_dipendenza(P, b, seed=0):
 def pendenze(df):
     """Pendenza di log(err_x) in funzione di log(kappa), con i minimi quadrati.
 
-    Solo 10^4 < kappa < 10^8: prima l'errore di QR e' fermo al livello delle somme su m righe,
-    dopo l'errore dello scenario (b) si avvicina a 1 e non puo' piu' crescere.
+    Solo 10^4 < kappa < 10^8: prima l'errore di QR è fermo al livello delle somme su m righe,
+    dopo l'errore dello scenario (b) si avvicina a 1 e non può più crescere.
     """
     rows = []
     for (scenario, metodo), g in df[(df.kappa > 1e4) & (df.kappa < 1e8)].groupby(["scenario", "metodo"]):

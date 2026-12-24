@@ -142,7 +142,7 @@ def bfgs(A, b, x0=None, tol=1e-8, maxit=10_000, x_star=None, h0=1.0, passo_esatt
     x^(k+1) = x^(k) + alpha_k p^(k)
     s^(k) = x^(k+1) - x^(k),   y^(k) = grad f(x^(k+1)) - grad f(x^(k))
     H_{k+1} = H_k + y y^T / (y^T s) - H_k s s^T H_k / (s^T H_k s),   H_0 = h0 I.
-    Con H_k al posto di H nel denominatore si avrebbe alpha_k = 1, perché H_k p = r: e' il
+    Con H_k al posto di H nel denominatore si avrebbe alpha_k = 1, perché H_k p = r: è il
     passo di quasi-Newton pieno, che si ottiene con passo_esatto=False.
     Su una quadratica y^T s = s^T H s > 0, quindi H_k resta definita positiva.
     Con H_0 = I e passo esatto genera le stesse iterate del gradiente coniugato.

@@ -28,7 +28,7 @@ def fit_model(A_train, b, risolvi=solve_svd):
 
 
 def migliori(pred, k, escluse):
-    """Indici delle k configurazioni con tempo previsto minore, senza quelle gia' misurate."""
+    """Indici delle k configurazioni con tempo previsto minore, senza quelle già misurate."""
     pred = pred.copy()
     pred[escluse] = np.inf
     idx = np.argpartition(pred, k)[:k]
@@ -36,12 +36,12 @@ def migliori(pred, k, escluse):
 
 
 def tuning_a_cicli(A, tempi, iniziali, k, budget, risolvi=solve_svd):
-    """Auto-tuning a cicli, per piu' campioni iniziali in parallelo.
+    """Auto-tuning a cicli, per più campioni iniziali in parallelo.
 
-    Si misurano le configurazioni iniziali; poi, finche' il budget lo consente, si addestra
+    Si misurano le configurazioni iniziali; poi, finché il budget lo consente, si addestra
     il modello su tutte le misure fatte e si misurano le k configurazioni non ancora provate
-    con tempo previsto minore. I campioni iniziali avanzano insieme, cosi' le predizioni sono
-    un unico prodotto A W (matrice per matrice, molto piu' veloce: esperimento E3).
+    con tempo previsto minore. I campioni iniziali avanzano insieme, così le predizioni sono
+    un unico prodotto A W (matrice per matrice, molto più veloce: esperimento E3).
     Restituisce una lista di vettori: gli indici misurati, nell'ordine, per ogni campione.
     """
     log_t = np.log(tempi)

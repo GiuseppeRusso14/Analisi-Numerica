@@ -79,7 +79,7 @@ def test_soluzione_ben_condizionato(solve, residual):
 
 @pytest.mark.parametrize("solve", SOLVERS)
 def test_residuo_ortogonale(solve):
-    # condizione di ottimalita': A^T (b - A x) = 0
+    # condizione di ottimalità: A^T (b - A x) = 0
     A, b, _ = make_synthetic(500, 30, kappa=100, residual=1.0)
     x = solve(A, b)
     assert np.linalg.norm(A.T @ (b - A @ x)) / (np.linalg.norm(A) * np.linalg.norm(b)) < 1e-13
@@ -119,7 +119,7 @@ def test_rango_deficiente_sgemm(sgemm_campione):
     A, _ = build_features(P, degree=2)
     assert A_full.shape[1] == 116 and np.linalg.matrix_rank(A_full) == 114
     assert np.linalg.matrix_rank(A) == 114
-    # la SVD troncata da' le stesse predizioni del modello senza le colonne dipendenti
+    # la SVD troncata dà le stesse predizioni del modello senza le colonne dipendenti
     pred_full = A_full @ solve_svd(A_full, b)
     pred = A @ solve_svd(A, b)
     assert rel(pred_full, pred) < 1e-10

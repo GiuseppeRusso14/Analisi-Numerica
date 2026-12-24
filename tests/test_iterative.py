@@ -8,7 +8,7 @@ from src.iterative import adam, bfgs, conjugate_gradient, richardson, steepest_d
 
 KAPPA_A = 10.0
 KAPPA_H = KAPPA_A**2
-RHO = (KAPPA_H - 1) / (KAPPA_H + 1)          # fattore di riduzione teorico (F6, F7)
+RHO = (KAPPA_H - 1) / (KAPPA_H + 1)          # fattore di riduzione teorico
 LMAX, LMIN = 1.0, 1.0 / KAPPA_H              # valori singolari tra 1 e 1/kappa(A)
 
 
@@ -24,13 +24,13 @@ def test_richardson_converge():
 
 
 def test_richardson_velocita_teorica():
-    # con alpha_opt l'errore si riduce al piu' di rho_opt per iterazione: ||e_k|| <= rho^k ||e_0||
+    # con alpha_opt l'errore si riduce al più di rho_opt per iterazione: ||e_k|| <= rho^k ||e_0||
     A, b, x_true = make_synthetic(300, 20, KAPPA_A)
     _, h = richardson(A, b, 2 / (LMAX + LMIN), tol=0, maxit=500, x_star=x_true)
     err = np.array(h["err"])
     k = np.arange(len(err))
     assert np.all(err <= RHO**k * err[0] * (1 + 1e-10))
-    # e asintoticamente il fattore e' proprio rho (componenti lungo lambda_max e lambda_min)
+    # e asintoticamente il fattore è proprio rho (componenti lungo lambda_max e lambda_min)
     assert abs(err[500] / err[499] - RHO) < 1e-3
 
 
@@ -72,7 +72,7 @@ def test_norma_energia():
 # --- gradiente coniugato e BFGS ---------------------------------------------------
 
 def test_cg_termina_in_n_passi():
-    # in aritmetica esatta CG termina in al piu' n passi; con kappa piccolo si vede anche in macchina
+    # in aritmetica esatta CG termina in al più n passi; con kappa piccolo si vede anche in macchina
     A, b, x_true = make_synthetic(200, 15, 3.0, residual=0.3)
     x, h = conjugate_gradient(A, b, tol=0, maxit=15)
     assert len(h["grad_norm"]) - 1 == 15
@@ -114,7 +114,7 @@ def test_bfgs_converge():
 
 
 def test_bfgs_passo_unitario():
-    # con alpha = 1 e H_0 = lambda_max I converge, ma piu' lentamente che con il passo esatto
+    # con alpha = 1 e H_0 = lambda_max I converge, ma più lentamente che con il passo esatto
     A, b, x_true = make_synthetic(300, 30, KAPPA_A, residual=0.5)
     x, h = bfgs(A, b, tol=1e-12, maxit=2_000, h0=LMAX, passo_esatto=False)
     _, h_esatto = bfgs(A, b, tol=1e-12, maxit=2_000, h0=LMAX)
@@ -125,7 +125,7 @@ def test_bfgs_passo_unitario():
 # --- ADAM -------------------------------------------------------------------------
 
 def test_adam_primo_passo():
-    # con la correzione m^ e v^ il primo passo e' eta in ogni componente, contro il segno di grad f
+    # con la correzione m^ e v^ il primo passo è eta in ogni componente, contro il segno di grad f
     A, b, _ = make_synthetic(200, 10, 3.0, residual=0.5)
     x, _ = adam(A, b, eta=0.01, batch=200, epochs=1)
     assert np.allclose(x, 0.01 * np.sign(A.T @ b), rtol=1e-4)
@@ -139,7 +139,7 @@ def test_adam_converge_con_residuo_nullo():
 
 
 def test_adam_plateau_dipende_da_eta():
-    # con residuo non nullo si ferma in un intorno di x*, piu' piccolo se eta e' piu' piccolo
+    # con residuo non nullo si ferma in un intorno di x*, più piccolo se eta è più piccolo
     A, b, x_true = make_synthetic(2_000, 10, 3.0, residual=0.5)
     plateau = []
     for eta in (1e-2, 1e-3):

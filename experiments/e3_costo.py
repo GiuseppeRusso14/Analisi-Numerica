@@ -2,9 +2,9 @@
 
   1. tempo al variare di m, con n = 114 (modello M2);
   2. tempo al variare di n, con m = 20.000 (prime n colonne del modello M3);
-  3. flop teorici e velocita' effettiva sul training completo di M2;
+  3. flop teorici e velocità effettiva sul training completo di M2;
   4. tutti i metodi fino a ||grad f|| <= 1e-8 ||grad f(x0)||, con m = 20.000 e n = 114.
-Ogni tempo e' il minimo su piu' ripetizioni: il minimo e' la misura meno disturbata dagli altri
+Ogni tempo è il minimo su più ripetizioni: il minimo è la misura meno disturbata dagli altri
 processi. I tempi dipendono dal computer, le pendenze e i flop no.
 
 Esecuzione: python -m experiments.e3_costo   (meno di un minuto, senza altri programmi pesanti)
@@ -31,7 +31,7 @@ STYLE = {"Cholesky": ("#257de0", "o"), "QR": ("#f47230", "s"), "SVD": ("#00b894"
 
 
 def tempo(f, durata=0.4, max_rip=30):
-    """Tempo minimo di f() su piu' ripetizioni (almeno 1, fino a circa `durata` secondi)."""
+    """Tempo minimo di f() su più ripetizioni (almeno 1, fino a circa `durata` secondi)."""
     tempi = []
     while not tempi or (sum(tempi) < durata and len(tempi) < max_rip):
         t0 = perf_counter()
@@ -68,7 +68,7 @@ def scansione(A, b, coppie):
 
 
 def pendenza(d, var):
-    """Pendenza di log(tempo) in funzione di log(var), sulla meta' superiore dei valori."""
+    """Pendenza di log(tempo) in funzione di log(var), sulla metà superiore dei valori."""
     d = d.sort_values(var).tail(3)
     return np.polyfit(np.log(d[var]), np.log(d.tempo_s), 1)[0]
 
@@ -114,7 +114,7 @@ def fino_a_convergenza(A, b):
 
 
 def una_volta(nome, f):
-    """Metodi lenti (migliaia di iterazioni): una sola esecuzione, gia' una media su tanti passi."""
+    """Metodi lenti (migliaia di iterazioni): una sola esecuzione, già una media su tanti passi."""
     t0 = perf_counter()
     _, h = f()
     return {"metodo": nome, "iterazioni": len(h["f"]) - 1, "tempo_s": perf_counter() - t0}
@@ -148,7 +148,7 @@ def main():
     fmt = {"index": False, "float_format": lambda v: f"{v:.4g}"}
 
     A = standardize(build_features(P[itr], 2)[0])[0]
-    tempi_base(A[:1_000], b[:1_000])  # riscaldamento: la prima chiamata alle librerie e' piu' lenta
+    tempi_base(A[:1_000], b[:1_000])  # riscaldamento: la prima chiamata alle librerie è più lenta
     dm = save_csv(scansione(A, b, [(m or len(b), A.shape[1]) for m in VALORI_M]), "e3_tempi_m")
     vel = velocita(dm, A)
     del A

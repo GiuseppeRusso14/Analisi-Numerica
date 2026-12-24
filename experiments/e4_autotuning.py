@@ -1,11 +1,11 @@
 """E4 - Applicazione: auto-tuning guidato dal modello M2 (tutte le 241.600 configurazioni).
 
-Il costo e' il numero di benchmark, il risultato e' il rapporto (miglior tempo trovato) / (ottimo).
-Riferimento a parita' di benchmark: la ricerca casuale, di cui si calcola la distribuzione esatta.
+Il costo è il numero di benchmark, il risultato è il rapporto (miglior tempo trovato) / (ottimo).
+Riferimento a parità di benchmark: la ricerca casuale, di cui si calcola la distribuzione esatta.
   1. in un colpo solo: training su una frazione f casuale, benchmark delle top-k previste;
   2. a cicli: 250 misure casuali, poi 50 alla volta scelte dal modello, riaddestrato ogni volta;
   3. quanta accuratezza numerica serve: CG, steepest descent e ADAM fermati dopo k iterazioni;
-  4. cosa distingue le configurazioni migliori, e perche' servono le interazioni (M1 contro M2).
+  4. cosa distingue le configurazioni migliori, e perché servono le interazioni (M1 contro M2).
 
 Esecuzione: python -m experiments.e4_autotuning   (circa un minuto)
 Produce results/e4_*.csv e figures/e4_autotuning.png.
@@ -68,7 +68,7 @@ def curve(misurate, tempi, ottimo):
 
 
 def a_cicli(A, tempi, ordinati):
-    """Parte 2: configurazione principale e sensibilita' a misure iniziali e dimensione del ciclo."""
+    """Parte 2: configurazione principale e sensibilità a misure iniziali e dimensione del ciclo."""
     N, ottimo = len(tempi), ordinati[0]
     rows, sens = [], []
     for n0, k in ((INIZIALI, PER_CICLO), (250, 25), (500, 50)):
@@ -125,7 +125,7 @@ def accuratezza(A, tempi, ordinati):
 
 def parametri(P, tempi, quante=100):
     """Parte 4: per ogni valore di ogni parametro, media geometrica dei tempi e presenze tra
-    le `quante` configurazioni piu' veloci."""
+    le `quante` configurazioni più veloci."""
     log_t = np.log(tempi)
     ordine = np.argsort(tempi)
     rows = []

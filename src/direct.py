@@ -73,7 +73,6 @@ def solve_normal_cholesky(A, b):
     return back_sub(L.T, y)
 
 
-
 def householder_qr(A):
     """Fattorizzazione QR di Householder: A = Q R, con R = [R1; 0].
 

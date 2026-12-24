@@ -56,6 +56,8 @@ presentazione/ slide (LaTeX Beamer + PDF); figure: python -m presentazione.figur
 
 ## Installazione
 
+Provato con Python 3.13 su macOS.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
