@@ -4,7 +4,7 @@ condizionamento noti (kappa(A) = 10, quindi kappa(H) = 100)."""
 import numpy as np
 
 from src.data import make_synthetic
-from src.iterative import bfgs, conjugate_gradient, richardson, steepest_descent
+from src.iterative import adam, bfgs, conjugate_gradient, richardson, steepest_descent
 
 KAPPA_A = 10.0
 KAPPA_H = KAPPA_A**2
@@ -105,3 +105,38 @@ def test_bfgs_converge():
     x, h = bfgs(A, b, tol=1e-12, maxit=200)
     assert rel(x, x_true) < 1e-9
     assert np.all(np.diff(h["f"]) <= 1e-12 * h["f"][0])      # f non cresce
+
+
+# --- ADAM -------------------------------------------------------------------------
+
+def test_adam_primo_passo():
+    # con la correzione m^ e v^ il primo passo e' eta in ogni componente, contro il segno di grad f
+    A, b, _ = make_synthetic(200, 10, 3.0, residual=0.5)
+    x, _ = adam(A, b, eta=0.01, batch=200, epochs=1)
+    assert np.allclose(x, 0.01 * np.sign(A.T @ b), rtol=1e-4)
+
+
+def test_adam_converge_con_residuo_nullo():
+    # se b = A x* ogni mini-batch ha gradiente nullo in x*: niente rumore, niente plateau
+    A, b, x_true = make_synthetic(2_000, 10, 3.0)
+    x, _ = adam(A, b, eta=0.01, batch=50, epochs=600, tol=1e-12)
+    assert rel(x, x_true) < 1e-9
+
+
+def test_adam_plateau_dipende_da_eta():
+    # con residuo non nullo si ferma in un intorno di x*, piu' piccolo se eta e' piu' piccolo
+    A, b, x_true = make_synthetic(2_000, 10, 3.0, residual=0.5)
+    plateau = []
+    for eta in (1e-2, 1e-3):
+        _, h = adam(A, b, eta=eta, batch=50, epochs=600, tol=0, x_star=x_true)
+        plateau.append(np.median(h["err"][-50:]) / np.linalg.norm(x_true))
+    assert 1e-3 < plateau[0] < 0.1
+    assert 1e-4 < plateau[1] < plateau[0] / 3
+
+
+def test_adam_riproducibile():
+    A, b, _ = make_synthetic(500, 10, 3.0, residual=0.5)
+    x1, h1 = adam(A, b, epochs=5, seed=1)
+    x2, _ = adam(A, b, epochs=5, seed=1)
+    assert np.array_equal(x1, x2)
+    assert len(h1["f"]) == 6                                  # x_0 + una voce per epoca

@@ -11,6 +11,7 @@ Ogni metodo restituisce (x, history), con history = dict di liste, una voce per 
     err        ||x^(k) - x*||           (solo se x_star è dato)
     time       secondi dall'inizio
 Arresto: ||grad f(x^(k))|| <= tol * ||grad f(x^(0))||, oppure maxit iterazioni.
+Per ADAM, che è stocastico, le voci di history sono una per epoca e non una per passo.
 """
 
 from time import perf_counter
@@ -170,6 +171,51 @@ def bfgs(A, b, x0=None, tol=1e-8, maxit=10_000, x_star=None):
     return x, history
 
 
+def adam(A, b, eta=1e-3, batch=256, beta1=0.9, beta2=0.999, eps=1e-8, x0=None, tol=1e-8,
+         epochs=50, x_star=None, seed=0):
+    """ADAM con mini-batch: gradiente stocastico con momento e passo adattivo per componente.
+
+    g_k = (1/|B_k|) A_B^T (A_B x_k - b_B)                (gradiente medio sul mini-batch B_k)
+    m_k = beta1 m_{k-1} + (1 - beta1) g_k                (media mobile del gradiente)
+    v_k = beta2 v_{k-1} + (1 - beta2) g_k^2              (media mobile del quadrato)
+    m^_k = m_k / (1 - beta1^k),  v^_k = v_k / (1 - beta2^k)   (correzione: m_0 = v_0 = 0)
+    x_{k+1} = x_k - eta m^_k / (sqrt(v^_k) + eps)
+    I mini-batch si ottengono rimescolando le righe a ogni epoca (un passaggio sui dati).
+    Con eta costante x_k non converge a x* ma oscilla in un suo intorno, tanto più piccolo
+    quanto più è piccolo eta: vicino a x* il gradiente del mini-batch non si annulla.
+    Costo: un passo costa O(|B| n), un'epoca 4mn flop come un'iterazione di Richardson.
+    A fine epoca si calcola il gradiente completo per history e arresto (altri 4mn flop).
+    """
+    t0 = perf_counter()
+    rng = np.random.default_rng(seed)
+    m_righe, n = A.shape
+    x = np.zeros(n) if x0 is None else np.array(x0, dtype=float)
+    history = _new_history(x_star)
+    s = b - A @ x
+    _record(history, x, s, A.T @ s, 0.0, t0, x_star)
+    g0 = history["grad_norm"][0]
+    m, v = np.zeros(n), np.zeros(n)
+    k = 0
+    for _ in range(epochs):
+        if history["grad_norm"][-1] <= tol * g0:
+            break
+        x_old = x
+        perm = rng.permutation(m_righe)
+        for i in range(0, m_righe, batch):
+            B = perm[i:i + batch]
+            AB = A[B]
+            g = AB.T @ (AB @ x - b[B]) / len(B)
+            k += 1
+            m = beta1 * m + (1 - beta1) * g
+            v = beta2 * v + (1 - beta2) * g**2
+            m_hat = m / (1 - beta1**k)
+            v_hat = v / (1 - beta2**k)
+            x = x - eta * m_hat / (np.sqrt(v_hat) + eps)
+        s = b - A @ x
+        _record(history, x, s, A.T @ s, np.linalg.norm(x - x_old), t0, x_star)
+    return x, history
+
+
 if __name__ == "__main__":
     # Richardson e steepest descent sul modello M2 (training 80%), primi passi.
     # Ogni iterazione costa ~10 ms (due prodotti con A 193280 x 114): qui ci si ferma a
@@ -225,3 +271,13 @@ if __name__ == "__main__":
         diff = np.abs(np.array(hc["err"][:k]) - np.array(hb["err"][:k])) / e0
         print(f"  {'':15s} errori di CG e BFGS uguali (entro 1e-8) fino all'iterazione "
               f"{np.argmax(diff > 1e-8) - 1 if np.any(diff > 1e-8) else k - 1}")
+
+    # ADAM: l'errore scende e poi oscilla in un intorno di x* (plateau) che dipende da eta e batch
+    M = standardize(A)[0]
+    x_star = solve_svd(M, b)
+    print("\nADAM sul modello standardizzato (mediana delle ultime 30 epoche):")
+    for eta, batch, epochs in ((1e-2, 256, 100), (1e-3, 256, 100), (1e-2, 2048, 100)):
+        _, h = adam(M, b, eta=eta, batch=batch, epochs=epochs, tol=0, x_star=x_star)
+        print(f"  eta = {eta:.0e}  batch {batch:4d}   ||grad||/||grad0|| = "
+              f"{np.median(h['grad_norm'][-30:]) / h['grad_norm'][0]:.1e}   ||e||/||x*|| = "
+              f"{np.median(h['err'][-30:]) / h['err'][0]:.1e}   tempo {h['time'][-1]:.1f} s")
