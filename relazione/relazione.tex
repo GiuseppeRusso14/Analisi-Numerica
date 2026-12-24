@@ -521,6 +521,72 @@ $\norm{\nabla f}\le10^{-8}\norm{\nabla f(x^{(0)})}$. Per Richardson è compresa 
 autovalori.}\label{tab:tempi}
 \end{table}
 
+\subsection{Applicazione: auto-tuning guidato dal modello}\label{sec:e4}
+Si torna al problema di partenza, su tutte le 241\,600 configurazioni. Eseguire un benchmark significa leggere dal
+dataset il tempo di una configurazione; la qualità del risultato è il rapporto tra il miglior tempo trovato e
+l'ottimo, 13{,}3 ms. Le configurazioni entro il 10\% dall'ottimo sono solo 5. Il termine di paragone è la
+\textbf{ricerca casuale} a parità di benchmark, di cui si calcola la distribuzione esatta: se $B$ configurazioni
+sono estratte senza ripetizione da $N$, la migliore ha rango maggiore di $r$ con probabilità
+$\binom{N-r}{B}/\binom NB$.
+
+\paragraph{In un colpo solo.} Si addestra M2 su una frazione casuale delle configurazioni e si misurano le 100 con
+tempo previsto minore. La tabella~\ref{tab:colpo} mostra che questa strategia \emph{non} offre un vantaggio
+sostanziale: con un campione di training ampio, la ricerca casuale trova da sola configurazioni altrettanto buone.
+Aumentare i dati non basta, perché l'$R^2$ si ferma a circa 0{,}81: il modello descrive bene l'andamento generale, ma
+non distingue tra loro le configurazioni migliori.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\input{tabelle/e4_colpo_solo}
+\caption{Uso del modello in un colpo solo: rapporto tra miglior tempo trovato e ottimo (mediane su 10 campioni).
+``Migliore dei 10'' e ``dei 100'': tra le configurazioni proposte dal modello. ``Con il modello'': comprese le
+misure di training. Ultima colonna: mediana della ricerca casuale con gli stessi benchmark.}\label{tab:colpo}
+\end{table}
+
+\paragraph{A cicli.} Si parte da 250 configurazioni casuali; a ogni ciclo si addestra M2 su tutte le misure
+disponibili, si misurano le 50 configurazioni non ancora provate con tempo previsto minore e si aggiungono ai dati.
+In questo modo i dati si concentrano nella regione delle configurazioni veloci e il modello diventa accurato dove
+serve. La procedura è ripetuta con 30 campioni iniziali diversi.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{\input{tabelle/e4_cicli}}
+\caption{Auto-tuning a cicli e ricerca casuale: mediana del rapporto con l'ottimo, frequenza con cui si trova
+l'ottimo, tempo di esecuzione dei benchmark (4 misure per configurazione, compilazione esclusa).}\label{tab:cicli}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{e4_autotuning.png}
+\caption{A sinistra, miglior tempo trovato in funzione dei benchmark eseguiti. A destra, correlazione di Spearman
+tra tempi previsti e tempi veri con la soluzione dei minimi quadrati fermata dopo $k$ iterazioni (training:
+1\% delle configurazioni).}\label{fig:e4}
+\end{figure}
+
+Il vantaggio ora è netto (tabella~\ref{tab:cicli} e figura~\ref{fig:e4}, a sinistra). Con 1000 benchmark, lo 0{,}41\%
+dello spazio, in più della metà delle prove si trova la configurazione ottima, mentre la ricerca casuale ha una
+mediana di 1{,}26 volte l'ottimo. Poiché le configurazioni proposte sono veloci, anche il tempo di misura è minore:
+meno di 5 minuti, contro i circa 15 della ricerca casuale e le 58 ore del tuning esaustivo. Con altre scelte dei
+parametri (250 misure iniziali e cicli da 25, oppure 500 e cicli da 50) la mediana raggiunge l'ottimo entro 1500
+benchmark; partendo da 500 misure casuali, però, a 1000 benchmark è ancora 1{,}14.
+
+\paragraph{Quanta accuratezza numerica serve?} Per scegliere le configurazioni conta l'ordinamento previsto, non il
+valore esatto dei coefficienti. Con 20 iterazioni di CG la correlazione di Spearman con i tempi veri è già quella
+della soluzione esatta a meno di 0{,}005, mentre steepest descent e ADAM non la raggiungono in 100 iterazioni o
+epoche (figura~\ref{fig:e4}, a destra). Lo stesso vale per il tuning a cicli (tabella~\ref{tab:cicligc}): con 5 o 10
+iterazioni il risultato peggiora, con 20 è quasi equivalente e con 50 è indistinguibile dalla soluzione esatta,
+tenuto conto che le frequenze sono stimate su 30 prove. L'errore del modello domina quello numerico, e spingere un
+metodo iterativo fino a $10^{-8}$ non migliora il risultato dell'applicazione.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e4_cicli_cg}
+\caption{Tuning a cicli con 1000 benchmark, risolvendo i minimi quadrati con CG fermato dopo un numero fissato di
+iterazioni: rapporto con l'ottimo su 30 prove.}\label{tab:cicligc}
+\end{table}
+
 \clearpage  % figure e tabelle prima della bibliografia
 % ======================================================================
 \begin{thebibliography}{99}\small
@@ -554,6 +620,7 @@ pytest tests/                               # verifica dei metodi
 python -m experiments.e1_condizionamento    # accuratezza e condizionamento
 python -m experiments.e2_convergenza        # convergenza degli iterativi
 python -m experiments.e3_costo              # tempi di esecuzione
+python -m experiments.e4_autotuning         # applicazione all'auto-tuning
 python -m relazione.tabelle                 # tabelle di questa relazione
 \end{verbatim}
 Gli esperimenti salvano le tabelle in \texttt{results/} e i grafici in \texttt{figures/}.

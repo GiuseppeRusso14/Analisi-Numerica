@@ -1,0 +1,23 @@
+metodo,iterazioni,spearman
+SVD (esatta),0,0.853797
+CG,1,0.599305
+CG,2,0.675286
+CG,5,0.739666
+CG,10,0.805043
+CG,20,0.849116
+CG,50,0.854059
+CG,100,0.853797
+Steepest descent,1,0.599305
+Steepest descent,2,0.675286
+Steepest descent,5,0.595746
+Steepest descent,10,0.751226
+Steepest descent,20,0.756643
+Steepest descent,50,0.785487
+Steepest descent,100,0.814261
+ADAM,1,0.671889
+ADAM,2,0.715894
+ADAM,5,0.727866
+ADAM,10,0.744446
+ADAM,20,0.775831
+ADAM,50,0.819996
+ADAM,100,0.846921

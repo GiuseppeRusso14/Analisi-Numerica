@@ -132,9 +132,36 @@ def e3():
             for r in d.itertuples()])
 
 
+def perc(v, cifre=0):
+    return dec(100 * v, cifre) + r"\,\%"
+
+
+def e4():
+    d = pd.read_csv(ROOT / "results/e4_colpo_solo.csv")
+    scrivi("e4_colpo_solo", "rrccccc",
+           ["Training", "Benchmark", "$R^2$", "Migliore dei 10", "Migliore dei 100",
+            "Con il modello", "Ricerca casuale"],
+           [[perc(r.frazione, 1), intero(r.benchmark), dec(r.R2, 3), dec(r.top10, 2), dec(r.top100, 2),
+             dec(r.migliore_con_modello, 2), dec(r.migliore_casuale, 2)] for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e4_cicli.csv")
+    scrivi("e4_cicli", "rrccccrr",
+           ["Benchmark", "Spazio", "Modello", "Casuale", "Ottimo, modello", "Ottimo, casuale",
+            "Tempo, modello", "Tempo, casuale"],
+           [[intero(r.benchmark), perc(r.frazione_spazio, 2), dec(r.mediana, 2), dec(r.casuale_mediana, 2),
+             perc(r.ottimo_trovato), perc(r.casuale_ottimo_trovato, 1), dec(r.minuti, 1) + " min",
+             dec(r.casuale_minuti, 1) + " min"] for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e4_cicli_cg.csv")
+    scrivi("e4_cicli_cg", "lcccc", ["Metodo", "1° quartile", "Mediana", "3° quartile", "Ottimo trovato"],
+           [[r.metodo, dec(r.q25, 2), dec(r.mediana, 2), dec(r.q75, 2), perc(r.ottimo_trovato)]
+            for r in d.itertuples()])
+
+
 if __name__ == "__main__":
     dataset()
     e1()
     e2()
     e3()
+    e4()
     print("tabelle scritte in", OUT.relative_to(ROOT))
