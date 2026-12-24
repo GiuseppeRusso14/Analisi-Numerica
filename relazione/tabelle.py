@@ -109,6 +109,12 @@ def e2():
     scrivi("e2_ordine", "lccc", ["Metodo", "$p$ misurato", "$C$ misurata", "$C$ teorica"],
            [[r.metodo, dec(r.p, 3), dec(r.C_per_passo, 5), dec(r.C_teorica, 5)] for r in d.itertuples()])
 
+    d = pd.read_csv(ROOT / "results/e2_passo_bfgs.csv")
+    scrivi("e2_passo_bfgs", "llrc", ["$H_0$", r"Passo $\alpha_k$", "Iterazioni", r"$\|e\|/\|e^{(0)}\|$"],
+           [["$I$" if r.H0 == "I" else r"$\lambda_{\max}I$", r.passo,
+             intero(r.iterazioni) if r.converge else "diverge", sci(r.err_rel) if r.converge else "--"]
+            for r in d.itertuples()])
+
     d = pd.read_csv(ROOT / "results/e2_adam.csv")
     scrivi("e2_adam", "cccc", [r"$\eta$", "Mini-batch", r"Plateau di $\|e\|/\|e^{(0)}\|$",
                                "Epoche per arrivarci"],

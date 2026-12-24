@@ -138,8 +138,8 @@ minimo $x^*$ risolve le \textbf{equazioni normali}
   Hx=c .
 \end{equation}
 Minimizzare $f$, annullare il gradiente e risolvere un sistema lineare sono quindi lo stesso
-problema. Lo si vede anche dal metodo di Newton: poiché $f$ è quadratica, da qualunque
-$x^{(0)}$ un solo passo $H\delta x=-\nabla f(x^{(0)})$ porta in $x^{(0)}+\delta x=H^{-1}c=x^*$. I
+problema. Lo si vede anche applicando il metodo di Newton per i sistemi all'equazione $F(x)=\nabla f(x)=0$: poiché $f$
+è quadratica, da qualunque $x^{(0)}$ un solo passo $H\delta x=-\nabla f(x^{(0)})$ porta in $x^{(0)}+\delta x=H^{-1}c=x^*$. I
 \emph{metodi diretti} risolvono il problema algebrico, i \emph{metodi iterativi} seguono la discesa
 di $f$. Per la teoria dei metodi si fa riferimento alle slide del corso~\cite{slide} e
 a~\cite{qss,npr}.
@@ -210,8 +210,21 @@ I metodi di questa sezione (\texttt{src/iterative.py}) usano $A$ solo attraverso
 calcola come $A^\top(Ap)$, senza formare $H$, con $4mn$ flop. Si indicano con
 $r^{(k)}=c-Hx^{(k)}=-\nabla f(x^{(k)})$ il residuo, con $e^{(k)}=x^{(k)}-x^*$ l'errore, con
 $\norm{e}_H=(e^\top He)^{1/2}$ la norma dell'energia e, solo in questa sezione, con
-$\kappa=\kappa(H)$. L'arresto avviene quando
-$\norm{\nabla f(x^{(k)})}\le\mathrm{toll}\cdot\norm{\nabla f(x^{(0)})}$.
+$\kappa=\kappa(H)$.
+
+Tranne ADAM, sono tutti \emph{metodi discendenti}: a ogni passo si sceglie una direzione $p^{(k)}$ con
+$(p^{(k)})^\top\nabla f(x^{(k)})<0$, lungo la quale $f$ decresce, e un passo $\alpha_k>0$, e si pone
+\[
+  x^{(k+1)}=x^{(k)}+\alpha_kp^{(k)} .
+\]
+Se $\alpha_k$ minimizza $f$ lungo $p^{(k)}$, annullando la derivata di $\alpha\mapsto f(x^{(k)}+\alpha p^{(k)})$ si ottiene
+il \emph{passo esatto}
+\begin{equation}\label{eq:passo}
+  \alpha_k=\frac{(p^{(k)})^\top r^{(k)}}{(p^{(k)})^\top Hp^{(k)}} .
+\end{equation}
+I metodi differiscono per la scelta di $p^{(k)}$ e $\alpha_k$. Per l'arresto si usa il criterio del residuo in forma
+relativa, $\norm{\nabla f(x^{(k)})}\le\mathrm{toll}\cdot\norm{\nabla f(x^{(0)})}$; il criterio dello step è discusso nella
+sezione~\ref{sec:e2}.
 
 \subsection{Richardson, cioè gradiente a passo fisso}
 \[
@@ -228,7 +241,8 @@ $I-\alpha H$ e dà
 Infatti lungo l'autovettore di $\lambda_i$ l'errore è moltiplicato a ogni passo per
 $1-\alpha\lambda_i$, e il massimo di $|1-\alpha\lambda_i|$ è minimo quando
 $1-\alpha\lambda_{\min}=\alpha\lambda_{\max}-1$. La convergenza è lineare, con costante $\rho$. È anche
-l'iterazione di punto fisso di $\varphi(x)=x+\alpha(c-Hx)$.
+l'iterazione di punto fisso di $\varphi(x)=x+\alpha(c-Hx)$, la cui matrice jacobiana $I-\alpha H$ è costante: la condizione
+di convergenza è che il suo raggio spettrale sia minore di 1.
 
 \subsection{Scelta del passo: autovalori estremi}
 Il passo richiede $\lambda_{\max}$ e $\lambda_{\min}$, stimati in \texttt{src/eigen.py} con:
@@ -248,7 +262,7 @@ dell'intervallo di convergenza; il passo $2/\max_i(h_{ii}+R_i)$ è invece sempre
 piccolo.
 
 \subsection{Steepest descent}
-Si sceglie a ogni iterazione il passo che minimizza $f$ lungo $r^{(k)}$:
+La direzione è $p^{(k)}=r^{(k)}=-\nabla f(x^{(k)})$, con il passo esatto~\eqref{eq:passo}:
 \[
   x^{(k+1)}=x^{(k)}+\alpha_kr^{(k)},\qquad
   \alpha_k=\frac{(r^{(k)})^\top r^{(k)}}{(r^{(k)})^\top Hr^{(k)}} .
@@ -290,8 +304,9 @@ Si sostituisce $H$ con un'approssimazione $H_k$ costruita dai gradienti, con $H_
 \]
 con $s^{(k)}=x^{(k+1)}-x^{(k)}$ e $y^{(k)}=\nabla f(x^{(k+1)})-\nabla f(x^{(k)})$. L'aggiornamento,
 somma di due termini di rango uno, soddisfa l'equazione della secante $H_{k+1}s^{(k)}=y^{(k)}$ e conserva la definita positività, perché
-qui $(y^{(k)})^\top s^{(k)}=(s^{(k)})^\top Hs^{(k)}>0$. Il passo $\alpha_k$ è quello esatto, calcolato con
-la vera $H$. Su una quadratica, con $H_0=I$ e passo esatto, BFGS genera in aritmetica esatta le stesse
+qui $(y^{(k)})^\top s^{(k)}=(s^{(k)})^\top Hs^{(k)}>0$. Il passo $\alpha_k$ è quello esatto~\eqref{eq:passo}, con la vera
+$H$ al denominatore. Se al suo posto si usa l'approssimazione $H_k$, da $H_kp^{(k)}=r^{(k)}$ segue $\alpha_k=1$, cioè il passo
+di quasi-Newton pieno; le due scelte sono confrontate nella sezione~\ref{sec:e2}. Su una quadratica, con $H_0=I$ e passo esatto, BFGS genera in aritmetica esatta le stesse
 iterate del gradiente coniugato~\cite{nocedal}.
 
 \subsection{ADAM}
@@ -310,8 +325,11 @@ passo costa $O(|B_k|\,n)$. Con $\eta$ costante e residuo non nullo il metodo rag
 \emph{intorno} di $x^*$: in $x^*$ si annulla il gradiente completo, non quello del singolo mini-batch.
 
 \subsection{Ordine di convergenza}
-L'ordine $p$ e la costante $C$ in $\norm{e^{(k+1)}}\approx C\norm{e^{(k)}}^p$ si stimano da tre errori
-consecutivi:
+Un metodo ha ordine $p$ e costante asintotica $C\ne0$ se
+\[
+  \lim_{k\to\infty}\frac{\norm{e^{(k+1)}}}{\norm{e^{(k)}}^p}=C ;
+\]
+per $p=1$ la convergenza è lineare e deve essere $C<1$. Le due quantità si stimano da tre errori consecutivi:
 \[
   p\approx\frac{\log(\norm{e^{(k+1)}}/\norm{e^{(k)}})}{\log(\norm{e^{(k)}}/\norm{e^{(k-1)}})},\qquad
   C\approx\frac{\norm{e^{(k+1)}}}{\norm{e^{(k)}}^p} .
@@ -463,6 +481,11 @@ ancora dell'1,6\%. Sui dati standardizzati Richardson con il passo di Gershgorin
 passo ottimo, ma con un errore circa 600 volte più grande; per ridurre l'errore di un fattore $10^4$ gli
 servono 9\,320 iterazioni invece di 6\,336.
 
+Il criterio dello step, $\norm{x^{(k+1)}-x^{(k)}}<\mathrm{toll}$, è ancora meno affidabile, perché uno spostamento piccolo può
+dipendere da un passo $\alpha_k$ piccolo e non dalla vicinanza alla soluzione. Sui dati grezzi, con
+$\mathrm{toll}=10^{-6}$, arresterebbe CG dopo 55 iterazioni e Richardson con il passo di Gershgorin dopo 597, in entrambi
+i casi con un errore ancora vicino al 100\%.
+
 \paragraph{Stime teoriche e ordine di convergenza.} Gli errori misurati restano sempre sotto le stime della
 sezione~\ref{sec:iterativi}. Per Richardson e steepest descent si trova $p=1$, con costante vicina a quella
 teorica (tabella~\ref{tab:ordine}). Nella steepest descent il fattore di riduzione alterna due valori, per
@@ -483,6 +506,18 @@ dati standardizzati, la differenza resta sotto $10^{-8}$ fino all'iterazione 17,
 è garantita solo dalla ricorrenza a due termini, mentre BFGS conserva nella matrice $H_k$ l'informazione di
 tutte le direzioni: gli bastano 62 iterazioni invece di 117. Il prezzo è una matrice $n\times n$ in memoria e
 una fattorizzazione per iterazione.
+
+La tabella~\ref{tab:passobfgs} mostra l'importanza del passo. Con $\alpha_k=1$, cioè con $H_k$ al denominatore
+della~\eqref{eq:passo}, e $H_0=I$ il metodo diverge: il primo passo è $x^{(1)}=-\nabla f(0)$, enorme perché gli autovalori di $H$
+sono molto maggiori di 1. Con $H_0=\lambda_{\max}I$, che ha la scala giusta, il passo unitario converge, ma richiede quasi 5
+volte le iterazioni del passo esatto.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e2_passo_bfgs}
+\caption{BFGS sui dati standardizzati con passo esatto e con passo unitario, per due scelte di
+$H_0$.}\label{tab:passobfgs}
+\end{table}
 
 \begin{figure}[ht]
 \centering
