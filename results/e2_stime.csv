@@ -1,0 +1,4 @@
+metodo,norma,max_errore_su_stima
+"Richardson, passo ottimo",2,0.884083
+Steepest descent,H,0.693965
+CG,H,0.362176

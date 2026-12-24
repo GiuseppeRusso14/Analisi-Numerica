@@ -63,6 +63,12 @@ def test_steepest_descent_proprieta():
         assert e_H[k] <= RHO**k * e_H[0] * (1 + 1e-10)
 
 
+def test_norma_energia():
+    A, b, x_true = make_synthetic(300, 20, KAPPA_A, residual=0.5)
+    x, h = steepest_descent(A, b, tol=0, maxit=30, x_star=x_true)
+    assert abs(h["err_H"][-1] / np.linalg.norm(A @ (x - x_true)) - 1) < 1e-10
+
+
 # --- gradiente coniugato e BFGS ---------------------------------------------------
 
 def test_cg_termina_in_n_passi():

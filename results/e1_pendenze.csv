@@ -1,0 +1,7 @@
+scenario,metodo,punti,pendenza
+a,Cholesky,7,2.01399
+a,QR,8,0.989258
+a,SVD,8,0.901402
+b,Cholesky,7,2.01566
+b,QR,8,1.97372
+b,SVD,8,1.99914

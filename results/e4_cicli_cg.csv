@@ -1,0 +1,6 @@
+metodo,q25,mediana,q75,ottimo_trovato
+"CG, 5 iterazioni",1.19411,1.21823,1.27131,0.0666667
+"CG, 10 iterazioni",1.12615,1.16792,1.21607,0.0333333
+"CG, 20 iterazioni",1,1.0077,1.12484,0.466667
+"CG, 50 iterazioni",1,1,1.1224,0.6
+SVD (esatta),1,1,1.12615,0.533333

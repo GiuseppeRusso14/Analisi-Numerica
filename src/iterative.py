@@ -9,6 +9,7 @@ Ogni metodo restituisce (x, history), con history = dict di liste, una voce per 
     step_norm  ||x^(k) - x^(k-1)||      (0 per k = 0)
     f          f(x^(k))
     err        ||x^(k) - x*||           (solo se x_star è dato)
+    err_H      ||x^(k) - x*||_H, norma dell'energia (solo se x_star è dato)
     time       secondi dall'inizio
 Arresto: ||grad f(x^(k))|| <= tol * ||grad f(x^(0))||, oppure maxit iterazioni.
 Per ADAM, che è stocastico, le voci di history sono una per epoca e non una per passo.
@@ -22,7 +23,7 @@ from src.direct import back_sub, cholesky, forward_sub
 
 
 def _new_history(x_star):
-    keys = ["grad_norm", "step_norm", "f", "time"] + (["err"] if x_star is not None else [])
+    keys = ["grad_norm", "step_norm", "f", "time"] + (["err", "err_H"] if x_star is not None else [])
     return {k: [] for k in keys}
 
 
@@ -33,7 +34,9 @@ def _record(history, x, s, r, step, t0, x_star):
     history["f"].append(0.5 * (s @ s))
     history["time"].append(perf_counter() - t0)
     if x_star is not None:
-        history["err"].append(np.linalg.norm(x - x_star))
+        e = x - x_star
+        history["err"].append(np.linalg.norm(e))
+        history["err_H"].append(np.sqrt(max(-(e @ r), 0.0)))  # r = -He, quindi e^T H e = -e^T r
 
 
 def richardson(A, b, alpha, x0=None, tol=1e-8, maxit=10_000, x_star=None):
