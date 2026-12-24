@@ -1,0 +1,7 @@
+dati,metodo,colonne,rango,esito,norma_x,diff_predizioni_M2
+grezzi,Cholesky,116,114,fallito,,
+grezzi,QR,116,114,ok,9.88046e+11,0.0342926
+grezzi,SVD,116,114,ok,0.605124,1.83691e-13
+standardizzati,Cholesky,116,114,fallito,,
+standardizzati,QR,116,114,ok,2.29833e+12,0.00171264
+standardizzati,SVD,116,114,ok,5.15601,5.29581e-13

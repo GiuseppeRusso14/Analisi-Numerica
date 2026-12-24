@@ -1,10 +1,12 @@
-"""Test della stima dell'ordine di convergenza."""
+"""Test delle funzioni di supporto: ordine di convergenza e soluzione di riferimento."""
+
+from fractions import Fraction
 
 import numpy as np
 
 from src.data import make_synthetic
 from src.iterative import richardson, steepest_descent
-from src.utils import estimate_order
+from src.utils import exact_gradient, estimate_order, reference_solution
 
 RHO = 99 / 101          # (kappa - 1) / (kappa + 1) con kappa(H) = 100
 ALPHA_OPT = 2 / 1.01    # 2 / (lambda_max + lambda_min) con lambda in [0.01, 1]
@@ -50,3 +52,38 @@ def test_casi_limite():
     assert estimate_order([1.0, 0.5])[0].size == 0            # servono tre errori
     assert np.isnan(estimate_order([1.0, 1.0, 0.5])[0][0])    # errore che non cambia
     assert len(estimate_order([1.0, 0.1, 0.01, 1e-16, 1e-16], floor=1e-12)[0]) == 1
+
+
+# --- soluzione di riferimento, contro l'aritmetica razionale esatta --------------------
+
+def esatta(A, b):
+    """Gradiente c = A^T b e soluzione di A^T A x = c con le frazioni (nessun arrotondamento)."""
+    F = [[Fraction(float(v)) for v in riga] for riga in A]
+    t = [Fraction(float(v)) for v in b]
+    n = A.shape[1]
+    M = [[sum(r[i] * r[j] for r in F) for j in range(n)] + [sum(r[i] * v for r, v in zip(F, t))]
+         for i in range(n)]
+    c = [riga[n] for riga in M]
+    for k in range(n):  # Gauss-Jordan
+        M[k] = [v / M[k][k] for v in M[k]]
+        for i in range(n):
+            if i != k:
+                M[i] = [u - M[i][k] * v for u, v in zip(M[i], M[k])]
+    return np.array([float(v) for v in c]), np.array([float(riga[n]) for riga in M])
+
+
+def test_soluzione_di_riferimento_esatta():
+    # residuo grande e kappa(A) = 1e6: np.linalg.lstsq perde cifre, il riferimento no
+    A, b, _ = make_synthetic(40, 5, 1e6, residual=1.0)
+    _, x_esatta = esatta(A, b)
+    x, corr = reference_solution(A, b)
+    assert corr < 1e-15
+    assert np.linalg.norm(x - x_esatta) < 1e-15 * np.linalg.norm(x_esatta)
+    x_np = np.linalg.lstsq(A, b, rcond=None)[0]
+    assert np.linalg.norm(x_np - x_esatta) > 1e-9 * np.linalg.norm(x_esatta)
+
+
+def test_gradiente_esatto():
+    A, b, _ = make_synthetic(40, 5, 1e3, residual=1.0)
+    c, _ = esatta(A, b)
+    assert np.allclose(exact_gradient(A, b, np.zeros(5)), c, rtol=1e-15, atol=0)
