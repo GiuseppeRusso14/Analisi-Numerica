@@ -1,0 +1,11 @@
+\begin{tabular}{lcrrr}
+\toprule
+Metodo & Flop teorici & Tempo & Gflop/s & Iterazioni di CG equivalenti \\
+\midrule
+Cholesky & $2{,}5\cdot10^{9}$ & $17{,}5$ ms & $143{,}8$ & $1{,}9$ \\
+QR & $5{,}0\cdot10^{9}$ & $2{,}90$ s & $1{,}7$ & $311{,}8$ \\
+QR (LAPACK, solo R) & $5{,}0\cdot10^{9}$ & $0{,}36$ s & $14{,}0$ & $38{,}5$ \\
+SVD & $1{,}5\cdot10^{10}$ & $1{,}17$ s & $13{,}0$ & $125{,}3$ \\
+CG (una iterazione) & $8{,}8\cdot10^{7}$ & $9{,}3$ ms & $9{,}5$ & $1{,}0$ \\
+\bottomrule
+\end{tabular}

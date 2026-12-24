@@ -1,0 +1,8 @@
+metodo,iterazioni,tempo_s,rispetto_a_cholesky
+Cholesky,,0.00193267,1
+QR,,0.199607,103.281
+SVD,,0.0421539,21.8113
+CG,117,0.0576372,29.8226
+BFGS,62,0.0654361,33.8579
+Steepest descent,9752,5.3867,2787.19
+"Richardson, passo ottimo",17115,8.66931,4485.67

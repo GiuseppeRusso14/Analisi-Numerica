@@ -111,8 +111,30 @@ def e2():
              str(r.epoche_al_plateau)] for r in d.itertuples()])
 
 
+def secondi(v):
+    return dec(v, 2) + " s" if v >= 0.1 else dec(1e3 * v, 1) + " ms"
+
+
+def e3():
+    d = pd.read_csv(ROOT / "results/e3_velocita.csv")
+    scrivi("e3_velocita", "lcrrr", ["Metodo", "Flop teorici", "Tempo", "Gflop/s", "Iterazioni di CG equivalenti"],
+           [[r.metodo, sci(r.flop), secondi(r.tempo_s), dec(r.Gflop_s, 1),
+             dec(r.iterazioni_CG_equivalenti, 1)] for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e3_convergenza.csv")
+    scrivi("e3_convergenza", "lrrr", ["Metodo", "Iterazioni", "Tempo", "Tempo / Cholesky"],
+           [[r.metodo, intero(r.iterazioni), secondi(r.tempo_s), intero(round(r.rispetto_a_cholesky))]
+            for r in d.itertuples()])
+
+    d = pd.read_csv(ROOT / "results/e3_pendenze.csv")
+    scrivi("e3_pendenze", "lcccc", ["Metodo", "in $m$", "teorica", "in $n$", "teorica"],
+           [[r.metodo, dec(r.in_m, 2), str(r.teoria_m), dec(r.in_n, 2), str(r.teoria_n)]
+            for r in d.itertuples()])
+
+
 if __name__ == "__main__":
     dataset()
     e1()
     e2()
+    e3()
     print("tabelle scritte in", OUT.relative_to(ROOT))

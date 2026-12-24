@@ -467,6 +467,60 @@ da stabilire quale accuratezza serva davvero per l'auto-tuning.
 colonna: prima epoca con errore minore del doppio del plateau.}\label{tab:adam}
 \end{table}
 
+\subsection{Costo computazionale}\label{sec:e3}
+I tempi sono misurati su un processore Apple~M3 con NumPy e la libreria Accelerate, sui dati standardizzati;
+ogni valore è il minimo su più ripetizioni (una sola per i metodi con migliaia di iterazioni). Per la SVD ridotta con $U$ e $V$ si stimano
+$6mn^2+20n^3$ flop~\cite{golub}.
+
+\paragraph{Crescita con $m$ e $n$.} La figura~\ref{fig:e3} e la tabella~\ref{tab:pendenzecosto} confrontano i
+tempi con le potenze previste: $mn^2$ per i metodi diretti, $mn$ per un'iterazione del gradiente coniugato.
+L'accordo è buono per QR in $n$ e per Cholesky in $m$. Negli altri casi le pendenze si discostano da quelle
+teoriche perché il tempo non dipende solo dai flop: per dimensioni piccole pesano i costi fissi, per matrici che
+non entrano nella memoria cache pesa il trasferimento dei dati.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{e3_costo.png}
+\caption{Tempo dei metodi diretti e di una iterazione del gradiente coniugato.}\label{fig:e3}
+\end{figure}
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e3_pendenze}
+\caption{Pendenza di $\log(\text{tempo})$ rispetto a $\log m$ e $\log n$, stimata sui tre valori più
+grandi.}\label{tab:pendenzecosto}
+\end{table}
+
+\paragraph{Flop e velocità effettiva.} Sul training completo di M2 (tabella~\ref{tab:velocita}) Cholesky esegue
+la metà dei flop di QR, ma è oltre cento volte più veloce. Quasi tutto il suo lavoro è il prodotto $A^\top A$,
+un'operazione tra matrici che riusa i dati in cache e sfrutta al meglio il processore. La nostra QR applica invece
+una riflessione alla volta con un ciclo Python; la QR a blocchi di LAPACK, con gli stessi flop, è circa 8 volte più
+veloce. La differenza residua rispetto a Cholesky dipende quindi dal tipo di operazioni, non
+dall'implementazione in Python.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e3_velocita}
+\caption{Costo sul training completo ($m=193\,280$, $n=114$). Ultima colonna: numero di iterazioni di CG eseguibili
+nello stesso tempo.}\label{tab:velocita}
+\end{table}
+
+\paragraph{Diretti o iterativi?} In termini di flop, $k$ iterazioni di CG costano meno di Cholesky se
+$4mnk<mn^2$, cioè $k<n/4\approx28$. In termini di tempo la soglia è molto più bassa, circa 2 iterazioni, perché
+il prodotto matrice-vettore usa ogni elemento di $A$ una sola volta ed è limitato dalla velocità della memoria.
+Per questo problema i metodi diretti sono quindi preferibili: con tolleranza $10^{-8}$ (tabella~\ref{tab:tempi})
+CG richiede circa 30 volte il tempo di Cholesky, e i metodi del gradiente migliaia di volte. La soglia però cresce
+con $n$: i metodi iterativi diventano competitivi quando $n$ è molto grande e il problema è ben condizionato,
+oppure quando $A$ è sparsa e formare $H$ non conviene.
+
+\begin{table}[ht]
+\centering\small
+\input{tabelle/e3_convergenza}
+\caption{Tempo per risolvere M2 con $m=20\,000$; per gli iterativi, fino a
+$\norm{\nabla f}\le10^{-8}\norm{\nabla f(x^{(0)})}$. Per Richardson è compresa la stima degli
+autovalori.}\label{tab:tempi}
+\end{table}
+
 \clearpage  % figure e tabelle prima della bibliografia
 % ======================================================================
 \begin{thebibliography}{99}\small
@@ -499,6 +553,7 @@ Dalla cartella principale, dopo aver installato le dipendenze di \texttt{require
 pytest tests/                               # verifica dei metodi
 python -m experiments.e1_condizionamento    # accuratezza e condizionamento
 python -m experiments.e2_convergenza        # convergenza degli iterativi
+python -m experiments.e3_costo              # tempi di esecuzione
 python -m relazione.tabelle                 # tabelle di questa relazione
 \end{verbatim}
 Gli esperimenti salvano le tabelle in \texttt{results/} e i grafici in \texttt{figures/}.

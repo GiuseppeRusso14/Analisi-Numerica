@@ -1,0 +1,5 @@
+metodo,in_m,in_n,teoria_m,teoria_n
+Cholesky,0.961229,1.60274,1,2
+QR,1.16854,2.071,1,2
+SVD,1.4722,1.41804,1,2
+CG (una iterazione),1.10546,1.33733,1,1
